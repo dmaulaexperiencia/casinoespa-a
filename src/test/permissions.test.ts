@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import {
+  canAccessModule,
+  canDeleteInModule,
+  canViewDocument,
+  canWriteModule,
+} from '../lib/permissions';
+import type { ModuleKey, Role } from '../types/domain';
+
+describe('Matriz de permisos por rol (RBAC)', () => {
+  const allModules: ModuleKey[] = [
+    'dashboard',
+    'socios',
+    'solicitudes',
+    'usuarios',
+    'categorias',
+    'calendario',
+    'actividades',
+    'inscripciones',
+    'contabilidad',
+    'ingresos',
+    'gastos',
+    'subvenciones',
+    'presupuestos',
+    'documentacion',
+    'informes',
+    'auditoria',
+    'galeria',
+  ];
+
+  it('deniega todo acceso si el rol es undefined', () => {
+    for (const mod of allModules) {
+      expect(canAccessModule(undefined, mod)).toBe(false);
+      expect(canWriteModule(undefined, mod)).toBe(false);
+      expect(canDeleteInModule(undefined, mod)).toBe(false);
+    }
+  });
+
+  it('admin tiene acceso completo excepto edición/borrado en auditoría', () => {
+    for (const mod of allModules) {
+      expect(canAccessModule('admin', mod)).toBe(true);
+      if (mod === 'auditoria') {
+        expect(canWriteModule('admin', mod)).toBe(false);
+        expect(canDeleteInModule('admin', mod)).toBe(false);
+      } else {
+        expect(canWriteModule('admin', mod)).toBe(true);
+        expect(canDeleteInModule('admin', mod)).toBe(true);
+      }
+    }
+  });
+
+  it('socio no puede acceder a información económica, usuarios, socios globales ni auditoría', () => {
+    const forbiddenForSocio: ModuleKey[] = [
+      'socios',
+      'usuarios',
+      'contabilidad',
+      'ingresos',
+      'gastos',
+      'subvenciones',
+      'presupuestos',
+      'informes',
+      'auditoria',
+    ];
+    for (const mod of forbiddenForSocio) {
+      expect(canAccessModule('socio', mod)).toBe(false);
+      expect(canWriteModule('socio', mod)).toBe(false);
+      expect(canDeleteInModule('socio', mod)).toBe(false);
+    }
+
+    // Socio sí puede acceder a su área social
+    expect(canAccessModule('socio', 'dashboard')).toBe(true);
+    expect(canAccessModule('socio', 'calendario')).toBe(true);
+    expect(canAccessModule('socio', 'actividades')).toBe(true);
+    expect(canAccessModule('socio', 'inscripciones')).toBe(true);
+    expect(canWriteModule('socio', 'inscripciones')).toBe(true);
+    expect(canWriteModule('socio', 'solicitudes')).toBe(true);
+  });
+
+  it('tesorero gestiona módulos económicos pero no usuarios ni edición de socios', () => {
+    const economicModules: ModuleKey[] = [
+      'contabilidad',
+      'ingresos',
+      'gastos',
+      'subvenciones',
+      'presupuestos',
+    ];
+    for (const mod of economicModules) {
+      expect(canAccessModule('tesorero', mod)).toBe(true);
+      expect(canWriteModule('tesorero', mod)).toBe(true);
+    }
+
+    expect(canAccessModule('tesorero', 'usuarios')).toBe(false);
+    expect(canWriteModule('tesorero', 'socios')).toBe(false);
+    expect(canDeleteInModule('tesorero', 'contabilidad')).toBe(false);
+  });
+
+  it('secretario gestiona socios, solicitudes, actividades, calendario y documentación pero no contabilidad', () => {
+    expect(canWriteModule('secretario', 'socios')).toBe(true);
+    expect(canWriteModule('secretario', 'solicitudes')).toBe(true);
+    expect(canWriteModule('secretario', 'actividades')).toBe(true);
+    expect(canWriteModule('secretario', 'calendario')).toBe(true);
+    expect(canWriteModule('secretario', 'documentacion')).toBe(true);
+
+    expect(canAccessModule('secretario', 'contabilidad')).toBe(false);
+    expect(canAccessModule('secretario', 'ingresos')).toBe(false);
+    expect(canAccessModule('secretario', 'gastos')).toBe(false);
+    expect(canWriteModule('secretario', 'usuarios')).toBe(false);
+  });
+
+  it('visibilidad documental respeta los niveles por rol', () => {
+    const cases: Array<{ role: Role; vis: 'socios' | 'junta' | 'tesoreria' | 'secretaria'; expected: boolean }> = [
+      { role: 'socio', vis: 'socios', expected: true },
+      { role: 'socio', vis: 'junta', expected: false },
+      { role: 'socio', vis: 'tesoreria', expected: false },
+      { role: 'socio', vis: 'secretaria', expected: false },
+      { role: 'secretario', vis: 'junta', expected: true },
+      { role: 'secretario', vis: 'secretaria', expected: true },
+      { role: 'secretario', vis: 'tesoreria', expected: false },
+      { role: 'tesorero', vis: 'junta', expected: true },
+      { role: 'tesorero', vis: 'tesoreria', expected: true },
+      { role: 'tesorero', vis: 'secretaria', expected: false },
+      { role: 'admin', vis: 'tesoreria', expected: true },
+      { role: 'admin', vis: 'secretaria', expected: true },
+    ];
+    for (const c of cases) {
+      expect(canViewDocument(c.role, c.vis)).toBe(c.expected);
+    }
+  });
+});

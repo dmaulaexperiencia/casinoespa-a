@@ -1,0 +1,63 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return firestore.get(/databases/ai-studio-c1892a4b-a9d1-4970-83b3-ccceb7749258/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isSignedIn()
+        && firestore.exists(/databases/ai-studio-c1892a4b-a9d1-4970-83b3-ccceb7749258/documents/users/$(request.auth.uid))
+        && userDoc().activo == true;
+    }
+
+    function hasAnyRole(roles) {
+      return isActiveUser() && userDoc().role in roles;
+    }
+
+    function isAllowedSize() {
+      return request.resource.size < 15 * 1024 * 1024;
+    }
+
+    function isAllowedDocumentType() {
+      return request.resource.contentType.matches('application/pdf')
+        || request.resource.contentType.matches('image/.*')
+        || request.resource.contentType.matches('application/vnd.openxmlformats-officedocument.*')
+        || request.resource.contentType.matches('text/csv');
+    }
+
+    // Documentación accesible para socios
+    match /documentos/socios/{allPaths=**} {
+      allow read: if isActiveUser();
+      allow write: if hasAnyRole(['admin', 'secretario', 'tesorero']) && isAllowedSize() && isAllowedDocumentType();
+    }
+
+    // Documentación restringida a Junta Directiva
+    match /documentos/junta/{allPaths=**} {
+      allow read: if hasAnyRole(['admin', 'secretario', 'tesorero']);
+      allow write: if hasAnyRole(['admin', 'secretario', 'tesorero']) && isAllowedSize() && isAllowedDocumentType();
+    }
+
+    // Justificantes económicos (facturas, subvenciones, recibos)
+    match /contabilidad/{allPaths=**} {
+      allow read, write: if hasAnyRole(['admin', 'tesorero']) && isAllowedSize() && isAllowedDocumentType();
+    }
+
+    // Adjuntos de solicitudes de alta
+    match /solicitudes/{uid}/{allPaths=**} {
+      allow read: if hasAnyRole(['admin', 'secretario']) || (isSignedIn() && request.auth.uid == uid);
+      allow write: if isSignedIn() && request.auth.uid == uid && isAllowedSize() && isAllowedDocumentType();
+    }
+
+    // Bloquear cualquier otra ruta
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

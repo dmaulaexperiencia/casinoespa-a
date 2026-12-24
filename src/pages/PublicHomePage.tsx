@@ -1,0 +1,822 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Image as ImageIcon,
+  Landmark,
+  LogIn,
+  MapPin,
+  Sparkles,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { createDocument, subscribeCollection, where } from '../services/firestoreService';
+import type { Actividad, EventoCalendario, FotoGaleria } from '../types/domain';
+import { formatCurrency, formatDate, formatDateTime, Modal, StatusBadge } from '../components/ui';
+
+export function PublicHomePage() {
+  const { firebaseUser, profile, configured } = useAuth();
+  const isAuthenticated = Boolean(firebaseUser && profile?.activo);
+
+  const [eventos, setEventos] = useState<EventoCalendario[]>([]);
+  const [actividades, setActividades] = useState<Actividad[]>([]);
+  const [fotos, setFotos] = useState<FotoGaleria[]>([]);
+  const [selectedFoto, setSelectedFoto] = useState<FotoGaleria | null>(null);
+  const [inscripcionAct, setInscripcionAct] = useState<Actividad | null>(null);
+  const [insForm, setInsForm] = useState({ nombre: '', email: '', telefono: '' });
+  const [insSending, setInsSending] = useState(false);
+  const [insOk, setInsOk] = useState(false);
+  const [insError, setInsError] = useState<string | null>(null);
+
+  const handlePublicInscripcion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inscripcionAct) return;
+    setInsError(null);
+    setInsSending(true);
+    try {
+      await createDocument('inscripciones', {
+        actividadId: inscripcionAct.id,
+        actividadTitulo: inscripcionAct.titulo,
+        socioUid: firebaseUser?.uid ?? 'publico',
+        socioId: profile?.socioId ?? null,
+        socioNombre: insForm.nombre.trim(),
+        contactoEmail: insForm.email.trim(),
+        contactoTelefono: insForm.telefono.trim(),
+        estado: 'confirmada',
+        pagado: inscripcionAct.precioSocio === 0,
+        importe: inscripcionAct.precioSocio,
+        fechaInscripcion: new Date().toISOString(),
+      });
+      setInsOk(true);
+      setInsForm({ nombre: '', email: '', telefono: '' });
+    } catch (err) {
+      setInsError(err instanceof Error ? err.message : 'No se pudo completar la inscripción.');
+    } finally {
+      setInsSending(false);
+    }
+  };
+
+  const [socioForm, setSocioForm] = useState({
+    nombre: '',
+    apellidos: '',
+    dni: '',
+    email: '',
+    telefono: '',
+    direccion: '',
+    motivo: '',
+  });
+  const [sendingSolicitud, setSendingSolicitud] = useState(false);
+  const [solicitudEnviada, setSolicitudEnviada] = useState(false);
+  const [solicitudError, setSolicitudError] = useState<string | null>(null);
+
+  const handleSolicitudSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSolicitudError(null);
+    setSendingSolicitud(true);
+    try {
+      await createDocument('solicitudes', {
+        ...socioForm,
+        categoriaId: '',
+        solicitanteUid: firebaseUser?.uid ?? 'publico',
+        estado: 'pendiente',
+        fechaSolicitud: new Date().toISOString(),
+      });
+      setSolicitudEnviada(true);
+      setSocioForm({
+        nombre: '',
+        apellidos: '',
+        dni: '',
+        email: '',
+        telefono: '',
+        direccion: '',
+        motivo: '',
+      });
+    } catch (err) {
+      setSolicitudError(
+        err instanceof Error ? err.message : 'No se pudo enviar la solicitud. Inténtalo de nuevo.'
+      );
+    } finally {
+      setSendingSolicitud(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!configured) return;
+    const u1 = subscribeCollection<EventoCalendario>(
+      'calendario',
+      (items) => {
+        const sorted = [...items].sort((a, b) =>
+          (a.fechaInicio || '').localeCompare(b.fechaInicio || '')
+        );
+        setEventos(sorted);
+      },
+      undefined,
+      [where('visibilidad', '==', 'socios')]
+    );
+
+    const u2 = subscribeCollection<Actividad>(
+      'actividades',
+      (items) => {
+        const sorted = [...items].sort((a, b) =>
+          (a.fechaInicio || '').localeCompare(b.fechaInicio || '')
+        );
+        setActividades(sorted);
+      },
+      undefined,
+      [where('estado', '==', 'publicada')]
+    );
+
+    const u3 = subscribeCollection<FotoGaleria>(
+      'galeria',
+      (items) => {
+        const sorted = [...items].sort((a, b) =>
+          (b.fechaSubida || '').localeCompare(a.fechaSubida || '')
+        );
+        setFotos(sorted);
+      },
+      undefined,
+      [where('publica', '==', true)]
+    );
+
+    return () => {
+      u1();
+      u2();
+      u3();
+    };
+  }, [configured]);
+
+  return (
+    <div className="min-h-screen bg-earth-50 text-forest-950">
+      {/* Navbar pública */}
+      <header className="sticky top-0 z-40 border-b border-earth-200/80 bg-earth-50/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+          <a href="#inicio" className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white p-1 shadow-sm ring-1 ring-earth-200">
+              <img
+                src="/images/logo-casino.png"
+                alt="Centro Cultural Casino España"
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <div>
+              <span className="font-display text-2xl font-semibold tracking-wide text-forest-950">
+                CasinoEspaña
+              </span>
+              <p className="hidden text-[10px] font-semibold uppercase tracking-[0.2em] text-earth-700 sm:block">
+                Centro Cultural Casino España
+              </p>
+            </div>
+          </a>
+
+          <nav className="hidden items-center gap-7 text-sm font-medium text-forest-900 md:flex">
+            <a href="#informacion" className="transition hover:text-earth-700">
+              Institución
+            </a>
+            <a href="#eventos" className="transition hover:text-earth-700">
+              Calendario de Eventos
+            </a>
+            <a href="#galeria" className="transition hover:text-earth-700">
+              Galería
+            </a>
+            <a href="#hacerse-socio" className="transition hover:text-earth-700">
+              Hacerse Socio
+            </a>
+            <a href="#contacto" className="transition hover:text-earth-700">
+              Contacto
+            </a>
+          </nav>
+
+          <Link
+            to={isAuthenticated ? '/panel' : '/login'}
+            className="btn-primary py-2 text-xs sm:text-sm"
+          >
+            <LogIn className="h-4 w-4" />
+            {isAuthenticated ? 'Ir al Panel' : 'Área de Socios'}
+          </Link>
+        </div>
+      </header>
+
+      {/* Hero elegante */}
+      <section
+        id="inicio"
+        className="relative overflow-hidden bg-gradient-to-br from-forest-950 via-forest-900 to-earth-950 text-earth-50"
+      >
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:items-center lg:px-8 lg:py-28">
+          <div className="lg:col-span-7">
+            <p className="inline-flex items-center gap-2 rounded-full border border-earth-400/30 bg-earth-500/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-earth-200">
+              <Sparkles className="h-3.5 w-3.5" />
+              Tradición, Cultura y Encuentro
+            </p>
+            <h1 className="mt-5 font-display text-5xl font-semibold leading-[1.08] text-earth-50 sm:text-6xl">
+              Un espacio histórico para la vida social y cultural de nuestra ciudad.
+            </h1>
+            <p className="mt-5 max-w-2xl text-base leading-relaxed text-forest-200 sm:text-lg">
+              En <strong>CasinoEspaña</strong> reunimos a socios, familias y amantes de las artes
+              en torno a conferencias, tertulias, conciertos, torneos y celebraciones en un entorno
+              sereno y distinguido.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a
+                href="#eventos"
+                className="inline-flex items-center gap-2 rounded-xl bg-earth-400 px-5 py-3 text-sm font-semibold text-forest-950 shadow-sm transition hover:bg-earth-300"
+              >
+                Explorar agenda
+                <ArrowRight className="h-4 w-4" />
+              </a>
+              <a
+                href="#hacerse-socio"
+                className="inline-flex items-center gap-2 rounded-xl border border-earth-300/40 px-5 py-3 text-sm font-semibold text-earth-100 transition hover:bg-forest-800/60"
+              >
+                <UserPlus className="h-4 w-4" />
+                Hacerse socio
+              </a>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5">
+            <div className="overflow-hidden rounded-3xl border-2 border-earth-400/40 bg-forest-900/75 shadow-2xl">
+              <div className="relative aspect-[4/3] w-full overflow-hidden">
+                <img
+                  src="/images/interior-casino.jpg"
+                  alt="Salón tradicional con azulejos andaluces del Centro Cultural Casino España"
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-forest-950/85 via-transparent to-transparent" />
+                <div className="absolute bottom-3 left-4 right-4 flex items-center gap-3">
+                  <div className="h-12 w-12 shrink-0 rounded-xl bg-earth-50/95 p-1 shadow">
+                    <img
+                      src="/images/logo-casino.png"
+                      alt="Escudo Centro Cultural Casino España"
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                  <div>
+                    <p className="font-display text-xl font-semibold text-earth-50">
+                      Nuestros Salones Tradicionales
+                    </p>
+                    <p className="text-xs text-earth-200">
+                      Azulejos sevillanos, madera noble y tertulia
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div className="azulejo-divider" />
+              <div className="space-y-3 p-6 text-sm text-forest-200">
+                <div className="flex items-start gap-3">
+                  <Landmark className="mt-0.5 h-5 w-5 shrink-0 text-earth-300" />
+                  <div>
+                    <p className="font-semibold text-earth-50">Ajedrez, Dominó y Biblioteca</p>
+                    <p className="text-xs text-forest-300">
+                      Cultura, lectura y juegos de salón en un ambiente acogedor.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <Calendar className="mt-0.5 h-5 w-5 shrink-0 text-earth-300" />
+                  <div>
+                    <p className="font-semibold text-earth-50">Programación Continua</p>
+                    <p className="text-xs text-forest-300">
+                      {eventos.length + actividades.length} eventos y actividades publicados.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="azulejo-divider" />
+      </section>
+
+      {/* Información Institucional */}
+      <section id="informacion" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mb-10 max-w-2xl">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-forest-700">
+            Nuestra Casa
+          </p>
+          <h2 className="mt-2 font-display text-4xl font-semibold text-forest-950">
+            Historia, espacios y vocación cultural
+          </h2>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-3">
+          <div className="card-elegant p-6">
+            <div className="mb-4 inline-flex rounded-xl bg-forest-100 p-3 text-forest-800">
+              <Landmark className="h-6 w-6" />
+            </div>
+            <h3 className="font-display text-2xl font-semibold text-forest-950">
+              Patrimonio y Tradición
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-earth-800">
+              Punto de encuentro emblemático dedicado al fomento de las humanidades, la música, la
+              convivencia cívica y la conservación de nuestras costumbres.
+            </p>
+          </div>
+
+          <div className="card-elegant p-6">
+            <div className="mb-4 inline-flex rounded-xl bg-earth-100 p-3 text-earth-800">
+              <Users className="h-6 w-6" />
+            </div>
+            <h3 className="font-display text-2xl font-semibold text-forest-950">
+              Actividades y Talleres
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-earth-800">
+              Ciclos literarios, campeonatos sociales de salón, catas, excursiones culturales y
+              encuentros intergeneracionales durante todo el año.
+            </p>
+          </div>
+
+          <div className="card-elegant p-6">
+            <div className="mb-4 inline-flex rounded-xl bg-forest-100 p-3 text-forest-800">
+              <BookOpen className="h-6 w-6" />
+            </div>
+            <h3 className="font-display text-2xl font-semibold text-forest-950">
+              Transparencia y Gestión
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-earth-800">
+              Los socios disponen de portal privado para consultar actas, inscribirse en
+              actividades y mantenerse al día de la vida asociativa.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Calendario de Eventos Público */}
+      <section id="eventos" className="border-y border-earth-200/80 bg-white/70 py-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-forest-700">
+                Agenda Oficial
+              </p>
+              <h2 className="mt-2 font-display text-4xl font-semibold text-forest-950">
+                Calendario de Eventos
+              </h2>
+            </div>
+            <Link to={isAuthenticated ? '/panel' : '/login'} className="btn-secondary text-xs">
+              Inscribirse desde el Área de Socios
+            </Link>
+          </div>
+
+          {eventos.length === 0 && actividades.length === 0 ? (
+            <div className="card-elegant p-10 text-center">
+              <Calendar className="mx-auto mb-3 h-8 w-8 text-forest-700" />
+              <p className="font-display text-2xl font-semibold text-forest-950">
+                Próximamente nuevos eventos
+              </p>
+              <p className="mt-1 text-sm text-earth-700">
+                La Junta Directiva está preparando la agenda cultural de la temporada.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {actividades.map((act) => {
+                const soloSocios = act.accesoInscripcion === 'socios';
+                return (
+                  <article key={`act-${act.id}`} className="card-elegant flex flex-col justify-between overflow-hidden">
+                    <div>
+                      {act.imagenUrl && (
+                        <div className="aspect-[16/9] w-full overflow-hidden bg-earth-100">
+                          <img
+                            src={act.imagenUrl}
+                            alt={act.titulo}
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                      )}
+                      <div className="p-6">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                              soloSocios
+                                ? 'bg-forest-900 text-earth-100'
+                                : 'bg-forest-100 text-forest-800'
+                            }`}
+                          >
+                            {soloSocios ? 'Reservada a socios' : 'Abierta a todos'}
+                          </span>
+                          <span className="text-xs font-semibold text-earth-700">
+                            {formatDateTime(act.fechaInicio)}
+                          </span>
+                        </div>
+                        <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
+                          {act.titulo}
+                        </h3>
+                        <p className="mt-2 text-sm leading-relaxed text-earth-800">{act.descripcion}</p>
+                      </div>
+                    </div>
+                    <div className="space-y-3 border-t border-earth-200 px-6 py-4">
+                      <div className="flex items-center justify-between text-xs font-medium text-forest-800">
+                        <span className="flex items-center gap-1.5">
+                          <MapPin className="h-3.5 w-3.5 text-earth-700" />
+                          {act.ubicacion}
+                        </span>
+                        <span className="font-semibold text-forest-900">
+                          {act.precioSocio === 0 ? 'Gratuita' : formatCurrency(act.precioSocio)}
+                        </span>
+                      </div>
+                      {soloSocios ? (
+                        <Link
+                          to={isAuthenticated ? '/actividades' : '/login'}
+                          className="btn-secondary w-full py-2 text-xs"
+                        >
+                          {isAuthenticated ? 'Apuntarse en Área de Socios' : 'Solo socios · Iniciar sesión'}
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setInsOk(false);
+                            setInsError(null);
+                            setInsForm({
+                              nombre: profile?.displayName || '',
+                              email: profile?.email || '',
+                              telefono: profile?.telefono || '',
+                            });
+                            setInscripcionAct(act);
+                          }}
+                          className="btn-primary w-full py-2 text-xs"
+                        >
+                          Apuntarse a la actividad
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+              {eventos.map((ev) => (
+                <article key={`ev-${ev.id}`} className="card-elegant flex flex-col justify-between p-6">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <StatusBadge status={ev.tipo} />
+                      <span className="text-xs font-semibold text-earth-700">
+                        {formatDateTime(ev.fechaInicio)}
+                      </span>
+                    </div>
+                    <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
+                      {ev.titulo}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-earth-800">{ev.descripcion}</p>
+                  </div>
+                  <p className="mt-4 flex items-center gap-1.5 border-t border-earth-200 pt-3 text-xs font-medium text-forest-800">
+                    <MapPin className="h-3.5 w-3.5 text-earth-700" />
+                    {ev.ubicacion}
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Galería de Fotos */}
+      <section id="galeria" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mb-10">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-forest-700">
+            Archivo Gráfico
+          </p>
+          <h2 className="mt-2 font-display text-4xl font-semibold text-forest-950">
+            Galería de CasinoEspaña
+          </h2>
+          <p className="mt-2 text-sm text-earth-800">
+            Instantáneas de nuestros salones, encuentros sociales y actos culturales.
+          </p>
+        </div>
+
+        {fotos.length === 0 ? (
+          <div className="card-elegant p-10 text-center">
+            <ImageIcon className="mx-auto mb-3 h-8 w-8 text-forest-700" />
+            <p className="font-display text-2xl font-semibold text-forest-950">
+              Galería en preparación
+            </p>
+            <p className="mt-1 text-sm text-earth-700">
+              Las fotografías publicadas desde administración aparecerán aquí automáticamente.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {fotos.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setSelectedFoto(f)}
+                className="card-elegant group overflow-hidden text-left transition hover:shadow-md"
+              >
+                <div className="aspect-[4/3] w-full overflow-hidden bg-earth-100">
+                  <img
+                    src={f.imagenUrl}
+                    alt={f.titulo}
+                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                  />
+                </div>
+                <div className="p-4">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-forest-700">
+                    {f.categoria}
+                  </span>
+                  <h3 className="mt-1 font-display text-xl font-semibold text-forest-950">
+                    {f.titulo}
+                  </h3>
+                  {f.descripcion && (
+                    <p className="mt-1 line-clamp-2 text-xs text-earth-700">{f.descripcion}</p>
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Formulario público para hacerse socio */}
+      <section id="hacerse-socio" className="border-t border-earth-200/80 bg-white/75 py-16">
+        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-8 text-center">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-forest-700">
+              Solicitud de Ingreso
+            </p>
+            <h2 className="mt-2 font-display text-4xl font-semibold text-forest-950">
+              Hacerse Socio de CasinoEspaña
+            </h2>
+            <p className="mx-auto mt-2 max-w-xl text-sm text-earth-800">
+              Completa este formulario para solicitar tu alta como socio. Secretaría revisará tu
+              petición y se pondrá en contacto contigo.
+            </p>
+          </div>
+
+          <div className="card-elegant p-6 sm:p-8">
+            {solicitudEnviada ? (
+              <div className="py-6 text-center">
+                <CheckCircle2 className="mx-auto mb-3 h-10 w-10 text-forest-700" />
+                <h3 className="font-display text-2xl font-semibold text-forest-950">
+                  ¡Solicitud recibida correctamente!
+                </h3>
+                <p className="mt-2 text-sm text-earth-800">
+                  Tu solicitud ha quedado registrada para revisión por Secretaría y Junta Directiva.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSolicitudEnviada(false)}
+                  className="btn-secondary mt-5 text-xs"
+                >
+                  Enviar otra solicitud
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleSolicitudSubmit} className="grid gap-4 sm:grid-cols-2">
+                {solicitudError && (
+                  <div className="sm:col-span-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                    {solicitudError}
+                  </div>
+                )}
+                <div>
+                  <label className="label-field">Nombre</label>
+                  <input
+                    required
+                    minLength={2}
+                    value={socioForm.nombre}
+                    onChange={(e) => setSocioForm({ ...socioForm, nombre: e.target.value })}
+                    className="input-field"
+                    placeholder="Tu nombre"
+                  />
+                </div>
+                <div>
+                  <label className="label-field">Apellidos</label>
+                  <input
+                    required
+                    minLength={2}
+                    value={socioForm.apellidos}
+                    onChange={(e) => setSocioForm({ ...socioForm, apellidos: e.target.value })}
+                    className="input-field"
+                    placeholder="Tus apellidos"
+                  />
+                </div>
+                <div>
+                  <label className="label-field">DNI / NIE</label>
+                  <input
+                    required
+                    minLength={5}
+                    value={socioForm.dni}
+                    onChange={(e) => setSocioForm({ ...socioForm, dni: e.target.value })}
+                    className="input-field"
+                    placeholder="12345678A"
+                  />
+                </div>
+                <div>
+                  <label className="label-field">Correo electrónico</label>
+                  <input
+                    type="email"
+                    required
+                    value={socioForm.email}
+                    onChange={(e) => setSocioForm({ ...socioForm, email: e.target.value })}
+                    className="input-field"
+                    placeholder="correo@ejemplo.es"
+                  />
+                </div>
+                <div>
+                  <label className="label-field">Teléfono</label>
+                  <input
+                    required
+                    value={socioForm.telefono}
+                    onChange={(e) => setSocioForm({ ...socioForm, telefono: e.target.value })}
+                    className="input-field"
+                    placeholder="600 000 000"
+                  />
+                </div>
+                <div>
+                  <label className="label-field">Dirección</label>
+                  <input
+                    required
+                    value={socioForm.direccion}
+                    onChange={(e) => setSocioForm({ ...socioForm, direccion: e.target.value })}
+                    className="input-field"
+                    placeholder="Calle, número, localidad"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="label-field">Presentación / Observaciones (opcional)</label>
+                  <textarea
+                    rows={3}
+                    value={socioForm.motivo}
+                    onChange={(e) => setSocioForm({ ...socioForm, motivo: e.target.value })}
+                    className="input-field"
+                    placeholder="Cuéntanos brevemente tu interés en formar parte de CasinoEspaña..."
+                  />
+                </div>
+                <div className="sm:col-span-2 flex justify-end pt-2">
+                  <button type="submit" disabled={sendingSolicitud} className="btn-primary px-6 py-3">
+                    <UserPlus className="h-4 w-4" />
+                    {sendingSolicitud ? 'Enviando solicitud...' : 'Enviar solicitud de alta'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Pie de página / Contacto */}
+      <footer id="contacto" className="bg-forest-950 text-earth-100">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-3 lg:px-8">
+          <div className="flex items-start gap-3">
+            <div className="h-12 w-12 shrink-0 rounded-xl bg-earth-50 p-1">
+              <img
+                src="/images/logo-casino.png"
+                alt="Centro Cultural Casino España"
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <div>
+              <p className="font-display text-2xl font-semibold text-earth-50">
+                Centro Cultural Casino España
+              </p>
+              <p className="mt-1 text-sm text-forest-300">
+                Sociedad cultural y recreativa al servicio de sus socios y de la vida cívica.
+              </p>
+            </div>
+          </div>
+          <div className="space-y-2 text-sm text-forest-200">
+            <p className="font-semibold uppercase tracking-wider text-earth-300">
+              Horarios y Sede
+            </p>
+            <p className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-earth-300" />
+              Lunes a Domingo · 09:30 – 22:30
+            </p>
+            <p className="flex items-center gap-2">
+              <MapPin className="h-4 w-4 text-earth-300" />
+              Sede Social — Salón Principal
+            </p>
+          </div>
+          <div className="flex flex-col items-start justify-between gap-4 md:items-end">
+            <Link
+              to={isAuthenticated ? '/panel' : '/login'}
+              className="rounded-xl border border-forest-700 px-4 py-2 text-xs font-semibold text-earth-100 transition hover:bg-forest-900"
+            >
+              {isAuthenticated ? 'Acceder al Panel Interno' : 'Acceso Socios y Junta'}
+            </Link>
+            <p className="text-xs text-forest-400">
+              © {new Date().getFullYear()} CasinoEspaña. Todos los derechos reservados.
+            </p>
+          </div>
+        </div>
+      </footer>
+
+      {/* Modal de inscripción pública */}
+      <Modal
+        open={Boolean(inscripcionAct)}
+        onClose={() => setInscripcionAct(null)}
+        title={inscripcionAct ? `Inscripción: ${inscripcionAct.titulo}` : 'Inscripción'}
+      >
+        {insOk ? (
+          <div className="py-4 text-center">
+            <CheckCircle2 className="mx-auto mb-3 h-10 w-10 text-forest-700" />
+            <h3 className="font-display text-2xl font-semibold text-forest-950">
+              ¡Inscripción confirmada!
+            </h3>
+            <p className="mt-1 text-sm text-earth-800">
+              Hemos registrado tu plaza para <strong>{inscripcionAct?.titulo}</strong>.
+            </p>
+            <button
+              type="button"
+              onClick={() => setInscripcionAct(null)}
+              className="btn-primary mt-5"
+            >
+              Cerrar
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handlePublicInscripcion} className="space-y-4">
+            {insError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                {insError}
+              </div>
+            )}
+            <div>
+              <label className="label-field">Nombre completo</label>
+              <input
+                required
+                minLength={2}
+                value={insForm.nombre}
+                onChange={(e) => setInsForm({ ...insForm, nombre: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label-field">Correo electrónico</label>
+              <input
+                type="email"
+                required
+                value={insForm.email}
+                onChange={(e) => setInsForm({ ...insForm, email: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label-field">Teléfono</label>
+              <input
+                required
+                value={insForm.telefono}
+                onChange={(e) => setInsForm({ ...insForm, telefono: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setInscripcionAct(null)}
+                className="btn-secondary"
+              >
+                Cancelar
+              </button>
+              <button type="submit" disabled={insSending} className="btn-primary">
+                {insSending ? 'Enviando...' : 'Confirmar plaza'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Lightbox de fotografía */}
+      {selectedFoto && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-forest-950/85 p-4 backdrop-blur-sm"
+          onClick={() => setSelectedFoto(null)}
+        >
+          <div
+            className="relative max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-2xl bg-earth-50 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedFoto(null)}
+              className="absolute right-3 top-3 z-10 rounded-full bg-forest-950/70 p-2 text-white hover:bg-forest-950"
+              aria-label="Cerrar imagen"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <img
+              src={selectedFoto.imagenUrl}
+              alt={selectedFoto.titulo}
+              className="max-h-[70vh] w-full bg-forest-950 object-contain"
+            />
+            <div className="p-5">
+              <span className="text-xs font-bold uppercase tracking-wider text-forest-700">
+                {selectedFoto.categoria} · {formatDate(selectedFoto.fechaSubida)}
+              </span>
+              <h3 className="mt-1 font-display text-2xl font-semibold text-forest-950">
+                {selectedFoto.titulo}
+              </h3>
+              {selectedFoto.descripcion && (
+                <p className="mt-1 text-sm text-earth-800">{selectedFoto.descripcion}</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

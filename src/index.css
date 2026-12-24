@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    background-color: #faf7f2;
+    color: #101d15;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+  }
+}
+
+@layer components {
+  .card-elegant {
+    @apply bg-white/95 border border-earth-200/80 rounded-2xl shadow-sm;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-forest-700 px-4 py-2.5 text-sm font-semibold text-earth-50 shadow-sm transition hover:bg-forest-800 focus:outline-none focus:ring-2 focus:ring-forest-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-earth-300 bg-earth-50 px-4 py-2.5 text-sm font-semibold text-forest-900 transition hover:bg-earth-100 focus:outline-none focus:ring-2 focus:ring-earth-400 focus:ring-offset-2 disabled:opacity-50;
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-earth-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-earth-800 focus:outline-none focus:ring-2 focus:ring-earth-500 focus:ring-offset-2 disabled:opacity-50;
+  }
+
+  .input-field {
+    @apply w-full rounded-xl border border-earth-300 bg-white px-3.5 py-2.5 text-sm text-forest-950 placeholder:text-earth-500 focus:border-forest-600 focus:outline-none focus:ring-2 focus:ring-forest-500/20;
+  }
+
+  .label-field {
+    @apply block text-xs font-semibold uppercase tracking-wider text-forest-800 mb-1.5;
+  }
+
+  .azulejo-divider {
+    height: 8px;
+    background-image: repeating-linear-gradient(
+      90deg,
+      #1f4d36 0px,
+      #1f4d36 14px,
+      #f3ece0 14px,
+      #f3ece0 18px,
+      #875839 18px,
+      #875839 32px,
+      #f3ece0 32px,
+      #f3ece0 36px
+    );
+  }
+}

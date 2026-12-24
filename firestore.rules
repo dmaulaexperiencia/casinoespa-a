@@ -1,0 +1,250 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function userExists() {
+      return isSignedIn() && exists(userPath(request.auth.uid));
+    }
+
+    function userData() {
+      return get(userPath(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return userExists() && (userData().activo == true || userData().active == true);
+    }
+
+    function hasRole(role) {
+      return isActiveUser() && (userData().role == role || userData().roleId == role);
+    }
+
+    function hasAnyRole(roles) {
+      return isActiveUser() && (userData().role in roles || userData().roleId in roles);
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    function isValidRole(role) {
+      return role in ['admin', 'tesorero', 'secretario', 'socio'];
+    }
+
+    function isPositiveNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    // 1. Usuarios y Roles
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin() || hasRole('secretario'));
+
+      // Un usuario recién registrado solo puede crear su propio perfil como socio pendiente (activo: false)
+      allow create: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'socio'
+        && request.resource.data.activo == false;
+
+      // Un usuario solo puede actualizar su nombre/teléfono; nunca su rol ni estado activo
+      allow update: if isSignedIn() && (
+        isAdmin()
+        || (
+          request.auth.uid == uid
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.activo == resource.data.activo
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.socioId == resource.data.socioId
+        )
+      ) && isValidRole(request.resource.data.role);
+
+      allow delete: if isAdmin() && request.auth.uid != uid;
+    }
+
+    // 2. Socios (datos personales protegidos)
+    match /socios/{socioId} {
+      allow read: if hasAnyRole(['admin', 'secretario', 'tesorero'])
+        || (isActiveUser() && resource.data.uid == request.auth.uid);
+
+      allow create, update: if hasAnyRole(['admin', 'secretario'])
+        && request.resource.data.nombre is string
+        && request.resource.data.apellidos is string
+        && request.resource.data.email is string;
+
+      allow delete: if isAdmin();
+    }
+
+    // 3. Solicitudes de alta (públicas en creación con validación estricta; lectura solo Secretaría/Admin o propio solicitante)
+    match /solicitudes/{solicitudId} {
+      allow read: if hasAnyRole(['admin', 'secretario'])
+        || (isSignedIn() && resource.data.solicitanteUid == request.auth.uid);
+
+      allow create: if request.resource.data.estado == 'pendiente'
+        && (
+          (isSignedIn() && request.resource.data.solicitanteUid == request.auth.uid)
+          || (!isSignedIn() && request.resource.data.solicitanteUid == 'publico')
+        )
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 1
+        && request.resource.data.apellidos is string
+        && request.resource.data.apellidos.size() > 1
+        && request.resource.data.dni is string
+        && request.resource.data.dni.size() >= 5
+        && request.resource.data.email is string
+        && request.resource.data.email.size() >= 5
+        && request.resource.data.telefono is string
+        && request.resource.data.direccion is string;
+
+      allow update: if hasAnyRole(['admin', 'secretario'])
+        && request.resource.data.estado in ['pendiente', 'aprobada', 'rechazada'];
+
+      allow delete: if isAdmin();
+    }
+
+    // 4. Categorías dinámicas
+    match /categorias/{categoriaId} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if hasAnyRole(['admin', 'secretario', 'tesorero']);
+    }
+
+    // 5. Calendario (eventos públicos/socios visibles en la web principal; eventos de junta privados)
+    match /calendario/{eventoId} {
+      allow read: if resource.data.visibilidad == 'socios' || isActiveUser();
+      allow create, update, delete: if hasAnyRole(['admin', 'secretario']);
+    }
+
+    // 6. Actividades (todas las publicadas son visibles en la web principal; borradores/cerradas solo internos)
+    match /actividades/{actividadId} {
+      allow read: if resource.data.estado == 'publicada'
+        || (isActiveUser()
+          && (resource.data.estado != 'borrador' || hasAnyRole(['admin', 'secretario', 'tesorero'])));
+      allow create, update: if hasAnyRole(['admin', 'secretario']);
+      allow delete: if isAdmin();
+    }
+
+    // 7. Inscripciones a actividades
+    match /inscripciones/{inscripcionId} {
+      allow read: if hasAnyRole(['admin', 'secretario', 'tesorero'])
+        || (isActiveUser() && resource.data.socioUid == request.auth.uid);
+
+      allow create: if (isActiveUser()
+          && (
+            hasAnyRole(['admin', 'secretario'])
+            || (
+              request.resource.data.socioUid == request.auth.uid
+              && request.resource.data.estado in ['confirmada', 'lista_espera']
+            )
+          ))
+        || (!isSignedIn()
+          && request.resource.data.socioUid == 'publico'
+          && request.resource.data.estado in ['confirmada', 'lista_espera']
+          && request.resource.data.socioNombre is string
+          && request.resource.data.socioNombre.size() > 1
+          && get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.estado == 'publicada'
+          && get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.accesoInscripcion == 'todos');
+
+      allow update: if hasAnyRole(['admin', 'secretario'])
+        || (
+          isActiveUser()
+          && resource.data.socioUid == request.auth.uid
+          && request.resource.data.socioUid == resource.data.socioUid
+          && request.resource.data.estado == 'cancelada'
+        );
+
+      allow delete: if hasAnyRole(['admin', 'secretario']);
+    }
+
+    // 8. Contabilidad (asientos contables)
+    match /contabilidad/{asientoId} {
+      allow read: if hasAnyRole(['admin', 'tesorero']);
+      allow create, update: if hasAnyRole(['admin', 'tesorero'])
+        && isPositiveNumber(request.resource.data.importe);
+      allow delete: if isAdmin();
+    }
+
+    // 9. Ingresos
+    match /ingresos/{ingresoId} {
+      allow read: if hasAnyRole(['admin', 'tesorero']);
+      allow create, update: if hasAnyRole(['admin', 'tesorero'])
+        && isPositiveNumber(request.resource.data.importe);
+      allow delete: if isAdmin();
+    }
+
+    // 10. Gastos
+    match /gastos/{gastoId} {
+      allow read: if hasAnyRole(['admin', 'tesorero']);
+      allow create, update: if hasAnyRole(['admin', 'tesorero'])
+        && isPositiveNumber(request.resource.data.importe);
+      allow delete: if isAdmin();
+    }
+
+    // 11. Subvenciones
+    match /subvenciones/{subvencionId} {
+      allow read: if hasAnyRole(['admin', 'tesorero', 'secretario']);
+      allow create, update: if hasAnyRole(['admin', 'tesorero'])
+        && isPositiveNumber(request.resource.data.importeSolicitado);
+      allow delete: if isAdmin();
+    }
+
+    // 12. Presupuestos
+    match /presupuestos/{presupuestoId} {
+      allow read: if hasAnyRole(['admin', 'tesorero']);
+      allow create, update: if hasAnyRole(['admin', 'tesorero'])
+        && isPositiveNumber(request.resource.data.importeAsignado);
+      allow delete: if isAdmin();
+    }
+
+    // 13. Documentación
+    match /documentacion/{docId} {
+      allow read: if isActiveUser() && (
+        hasRole('admin')
+        || (resource.data.visibilidad == 'socios')
+        || (resource.data.visibilidad == 'junta' && hasAnyRole(['secretario', 'tesorero']))
+        || (resource.data.visibilidad == 'tesoreria' && hasRole('tesorero'))
+        || (resource.data.visibilidad == 'secretaria' && hasRole('secretario'))
+      );
+
+      allow create, update: if hasAnyRole(['admin', 'secretario', 'tesorero'])
+        && request.resource.data.visibilidad in ['socios', 'junta', 'tesoreria', 'secretaria'];
+
+      allow delete: if hasAnyRole(['admin', 'secretario']);
+    }
+
+    // 14. Informes guardados / exportaciones
+    match /informes/{informeId} {
+      allow read: if hasAnyRole(['admin', 'tesorero', 'secretario']);
+      allow create: if hasAnyRole(['admin', 'tesorero', 'secretario'])
+        && request.resource.data.generadoPorUid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // 15. Auditoría (inmutable: solo creación, nunca edición o borrado)
+    match /auditoria/{logId} {
+      allow read: if hasAnyRole(['admin', 'tesorero', 'secretario']);
+      allow create: if isActiveUser()
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.accion is string
+        && request.resource.data.modulo is string;
+      allow update, delete: if false;
+    }
+
+    // 16. Galería de fotos pública (gestionada desde Admin/Secretaría)
+    match /galeria/{fotoId} {
+      allow read: if resource.data.publica == true || isActiveUser();
+      allow create, update, delete: if hasAnyRole(['admin', 'secretario']);
+    }
+
+    // Denegar todo lo demás por defecto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
