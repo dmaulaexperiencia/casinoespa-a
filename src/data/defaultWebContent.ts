@@ -38,7 +38,7 @@ export const DEFAULT_WEB_CONTENIDO: Omit<WebContenido, 'id'> = {
       titulo: 'El nacimiento de un punto de encuentro cívico',
       contenido:
         'Desde sus primeros años, el Centro Cultural Casino España nació con la vocación de ofrecer a los vecinos un lugar sereno donde compartir lectura, conversación, tertulias y juegos de salón. Generación tras generación, la sociedad ha sabido mantener vivo el espíritu de hospitalidad y respeto.',
-      imagenUrl: '/images/interior-casino.jpg',
+      imagenUrl: '/images/salon-centenario.jpg',
       pieFoto: 'Salón tradicional del Centro Cultural Casino España.',
     },
     {
@@ -48,7 +48,7 @@ export const DEFAULT_WEB_CONTENIDO: Omit<WebContenido, 'id'> = {
       titulo: 'Zócalos de cerámica, madera noble y luz natural',
       contenido:
         'Nuestros salones conservan la estética clásica andaluza con zócalos de azulejo en tonos verdes, crema y tierra, acompañados de mobiliario de tertulia y espacios pensados para el ajedrez, el dominó y la lectura pausada.',
-      imagenUrl: '/images/interior-casino.jpg',
+      imagenUrl: '/images/salon-billar.jpg',
       pieFoto: 'Detalle de los zócalos cerámicos y mesas de tertulia.',
     },
     {

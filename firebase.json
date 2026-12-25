@@ -18,7 +18,7 @@
         ]
       },
       {
-        "source": "**/*.@(js|css|woff2|svg|png|jpg|webp)",
+        "source": "/assets/**",
         "headers": [
           {
             "key": "Cache-Control",

@@ -375,7 +375,7 @@ export function PublicHomePage() {
             <div className="overflow-hidden rounded-2xl border border-earth-300/30 bg-forest-950/70 shadow-2xl backdrop-blur-md">
               <div className="relative aspect-[16/10] w-full overflow-hidden">
                 <img
-                  src="/images/interior-casino.jpg"
+                  src="/images/salon-centenario.jpg"
                   alt="Salón tradicional del Centro Cultural Casino España"
                   className="h-full w-full object-cover brightness-[0.93] contrast-[1.04] saturate-[0.9]"
                 />
