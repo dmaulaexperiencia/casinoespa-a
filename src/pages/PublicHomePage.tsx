@@ -373,12 +373,13 @@ export function PublicHomePage() {
             }}
           >
             <div className="overflow-hidden rounded-2xl border border-earth-300/30 bg-forest-950/70 shadow-2xl backdrop-blur-md">
-              <div className="relative aspect-[16/10] w-full overflow-hidden">
+              <div className="relative aspect-[16/10] w-full overflow-hidden bg-forest-950">
                 <img
                   src="/images/salon-centenario.jpg"
                   alt="Salón tradicional del Centro Cultural Casino España"
-                  className="h-full w-full object-cover brightness-[0.96] contrast-[0.88] saturate-[0.88]"
+                  className="h-full w-full object-cover opacity-85 brightness-[0.88] contrast-[0.76] saturate-[0.78]"
                 />
+                <div className="absolute inset-0 bg-forest-950/15" />
                 <div className="absolute inset-0 bg-gradient-to-t from-forest-950/80 via-forest-950/15 to-transparent" />
                 <div className="absolute bottom-3 left-4 right-4 flex items-center gap-3">
                   <div className="h-11 w-11 shrink-0 rounded-lg bg-earth-50/95 p-1 shadow">
