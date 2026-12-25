@@ -21,6 +21,7 @@ import {
 import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { createDocument, subscribeCollection, where } from '../services/firestoreService';
+import { getNextActiveOccurrence, getPeriodicidadLabel } from '../lib/recurrence';
 import { DEFAULT_WEB_CONTENIDO } from '../data/defaultWebContent';
 import type {
   Actividad,
@@ -191,7 +192,12 @@ export function PublicHomePage() {
       'actividades',
       (items) => {
         const upcoming = items
-          .filter((act) => isUpcomingOrOngoing(act.fechaInicio, act.fechaFin))
+          .map((act) => {
+            const next = getNextActiveOccurrence(act);
+            if (!next) return null;
+            return { ...act, fechaInicio: next.fechaInicio, fechaFin: next.fechaFin };
+          })
+          .filter((act): act is Actividad => act !== null)
           .sort((a, b) => (a.fechaInicio || '').localeCompare(b.fechaInicio || ''));
         setActividades(upcoming);
       },
@@ -583,6 +589,7 @@ export function PublicHomePage() {
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {actividades.map((act) => {
               const soloSocios = act.accesoInscripcion === 'socios';
+              const periodicidadLabel = getPeriodicidadLabel(act);
               return (
                 <article
                   key={`act-${act.id}`}
@@ -600,15 +607,22 @@ export function PublicHomePage() {
                     )}
                     <div className="p-6">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span
-                          className={`tag-float rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                            soloSocios
-                              ? 'bg-forest-900 text-earth-100'
-                              : 'bg-forest-100 text-forest-900'
-                          }`}
-                        >
-                          {soloSocios ? 'Reservada a socios' : 'Abierta a todos'}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`tag-float rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                              soloSocios
+                                ? 'bg-forest-900 text-earth-100'
+                                : 'bg-forest-100 text-forest-900'
+                            }`}
+                          >
+                            {soloSocios ? 'Reservada a socios' : 'Abierta a todos'}
+                          </span>
+                          {periodicidadLabel && (
+                            <span className="rounded-full bg-earth-100 px-2.5 py-0.5 text-[11px] font-semibold text-earth-800">
+                              {periodicidadLabel}
+                            </span>
+                          )}
+                        </div>
                         <span className="text-xs font-semibold text-earth-700">
                           {formatDateTime(act.fechaInicio)}
                         </span>

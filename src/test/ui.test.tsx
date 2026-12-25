@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { formatCurrency, formatDate, isUpcomingOrOngoing, StatCard, StatusBadge } from '../components/ui';
+import { getNextActiveOccurrence } from '../lib/recurrence';
 
 describe('Componentes UI y utilidades', () => {
   it('formatea importes en euros correctamente', () => {
@@ -33,5 +34,29 @@ describe('Componentes UI y utilidades', () => {
     expect(isUpcomingOrOngoing('2026-12-25T10:00', '2026-12-25T18:00', now)).toBe(false);
     expect(isUpcomingOrOngoing('2026-12-25T18:00', '2026-12-25T21:00', now)).toBe(true);
     expect(isUpcomingOrOngoing('2026-12-26', '2026-12-26', now)).toBe(true);
+  });
+
+  it('calcula la próxima sesión de actividades periódicas y salta días suspendidos', () => {
+    // Viernes 25 dic 2026 a las 19:00 -> próximo jueves es 31 dic 2026
+    const now = new Date('2026-12-25T19:00:00').getTime();
+    const semanal = {
+      fechaInicio: '2026-12-25T19:00',
+      fechaFin: '2026-12-25T21:00',
+      periodicidad: 'semanal' as const,
+      diaSemana: 4, // Jueves
+      horaInicio: '19:30',
+      horaFin: '21:30',
+      fechasSuspendidas: [],
+    };
+    const next1 = getNextActiveOccurrence(semanal, now);
+    expect(next1?.fechaKey).toBe('2026-12-31');
+    expect(next1?.fechaInicio).toBe('2026-12-31T19:30');
+
+    // Si se suspende el jueves 31 dic 2026, salta automáticamente al 7 ene 2027
+    const next2 = getNextActiveOccurrence(
+      { ...semanal, fechasSuspendidas: ['2026-12-31'] },
+      now
+    );
+    expect(next2?.fechaKey).toBe('2027-01-07');
   });
 });

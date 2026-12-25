@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, Check, Edit3, Plus, Trash2, Upload } from 'lucide-react';
+import { Activity, CalendarOff, Check, Edit3, Plus, Repeat, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   createDocument,
@@ -8,10 +8,12 @@ import {
   subscribeCollection,
   updateDocument,
 } from '../services/firestoreService';
+import { DIAS_SEMANA, getNextActiveOccurrence, getPeriodicidadLabel } from '../lib/recurrence';
 import type { Actividad, CategoriaDinamica, Inscripcion } from '../types/domain';
 import {
   EmptyState,
   formatCurrency,
+  formatDate,
   formatDateTime,
   Modal,
   PageHeader,
@@ -64,6 +66,11 @@ const DEFAULT_FORM: Omit<Actividad, 'id'> = {
   precioSocio: 0,
   estado: 'publicada',
   accesoInscripcion: 'todos',
+  periodicidad: 'unica',
+  diaSemana: 4,
+  horaInicio: '19:00',
+  horaFin: '21:00',
+  fechasSuspendidas: [],
   imagenUrl: '',
   responsable: '',
 };
@@ -112,6 +119,11 @@ export function ActividadesPage() {
       precioSocio: act.precioSocio,
       estado: act.estado,
       accesoInscripcion: act.accesoInscripcion || 'todos',
+      periodicidad: act.periodicidad || 'unica',
+      diaSemana: typeof act.diaSemana === 'number' ? act.diaSemana : 4,
+      horaInicio: act.horaInicio || '19:00',
+      horaFin: act.horaFin || '21:00',
+      fechasSuspendidas: act.fechasSuspendidas || [],
       imagenUrl: act.imagenUrl || '',
       responsable: act.responsable || '',
     });
@@ -185,6 +197,37 @@ export function ActividadesPage() {
     });
   };
 
+  const handleSuspenderFecha = async (act: Actividad, fechaKey: string) => {
+    if (!auditActor || !canWrite('actividades')) return;
+    const prev = act.fechasSuspendidas || [];
+    if (prev.includes(fechaKey)) return;
+    await updateDocument(
+      'actividades',
+      act.id,
+      { fechasSuspendidas: [...prev, fechaKey].sort() },
+      {
+        actor: auditActor,
+        modulo: 'actividades',
+        detalle: `Suspendida sesión del ${fechaKey} en actividad "${act.titulo}"`,
+      }
+    );
+  };
+
+  const handleReactivarFecha = async (act: Actividad, fechaKey: string) => {
+    if (!auditActor || !canWrite('actividades')) return;
+    const next = (act.fechasSuspendidas || []).filter((f) => f !== fechaKey);
+    await updateDocument(
+      'actividades',
+      act.id,
+      { fechasSuspendidas: next },
+      {
+        actor: auditActor,
+        modulo: 'actividades',
+        detalle: `Reactivada sesión del ${fechaKey} en actividad "${act.titulo}"`,
+      }
+    );
+  };
+
   return (
     <div>
       <PageHeader
@@ -219,6 +262,9 @@ export function ActividadesPage() {
               (i) => i.actividadId === act.id && i.estado === 'confirmada'
             ).length;
             const acceso = act.accesoInscripcion || 'todos';
+            const periodicidadLabel = getPeriodicidadLabel(act);
+            const nextOcc = getNextActiveOccurrence(act);
+            const suspendidas = act.fechasSuspendidas || [];
 
             return (
               <div key={act.id} className="card-elegant flex flex-col justify-between overflow-hidden">
@@ -234,7 +280,7 @@ export function ActividadesPage() {
                   )}
                   <div className="p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <StatusBadge status={act.estado} />
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -245,6 +291,12 @@ export function ActividadesPage() {
                         >
                           {acceso === 'socios' ? 'Reservada a socios' : 'Abierta a todos'}
                         </span>
+                        {periodicidadLabel && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-forest-100 px-2.5 py-0.5 text-[11px] font-semibold text-forest-800">
+                            <Repeat className="h-3 w-3" />
+                            {periodicidadLabel}
+                          </span>
+                        )}
                       </div>
                       <span className="text-xs font-semibold text-forest-800">
                         {act.precioSocio === 0 ? 'Gratuita' : formatCurrency(act.precioSocio)}
@@ -255,12 +307,51 @@ export function ActividadesPage() {
                     </h3>
                     <p className="mt-1 text-sm text-earth-800">{act.descripcion}</p>
                     <div className="mt-4 space-y-1 text-xs text-earth-700">
-                      <p>Fecha y hora: {formatDateTime(act.fechaInicio)}</p>
+                      <p>
+                        {periodicidadLabel ? 'Próxima sesión: ' : 'Fecha y hora: '}
+                        {nextOcc ? formatDateTime(nextOcc.fechaInicio) : formatDateTime(act.fechaInicio)}
+                      </p>
                       <p>Lugar: {act.ubicacion}</p>
                       <p>
                         Plazas: {ocupadas} / {act.aforoMaximo}
                       </p>
                     </div>
+
+                    {periodicidadLabel && canWrite('actividades') && (
+                      <div className="mt-3 space-y-2 rounded-xl border border-earth-200 bg-earth-50 p-3 text-xs">
+                        {nextOcc && (
+                          <button
+                            type="button"
+                            onClick={() => handleSuspenderFecha(act, nextOcc.fechaKey)}
+                            className="inline-flex items-center gap-1.5 font-semibold text-earth-800 hover:text-red-700"
+                          >
+                            <CalendarOff className="h-3.5 w-3.5" />
+                            Suspender próxima ({formatDate(nextOcc.fechaKey)})
+                          </button>
+                        )}
+                        {suspendidas.length > 0 && (
+                          <div className="space-y-1 border-t border-earth-200 pt-2">
+                            <p className="text-[11px] font-semibold text-earth-700">
+                              Días suspendidos:
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {suspendidas.map((f) => (
+                                <button
+                                  key={f}
+                                  type="button"
+                                  onClick={() => handleReactivarFecha(act, f)}
+                                  className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-800 hover:bg-red-100"
+                                  title="Pulsa para reactivar este día"
+                                >
+                                  {formatDate(f)}
+                                  <RotateCcw className="h-2.5 w-2.5" />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -355,25 +446,116 @@ export function ActividadesPage() {
             </select>
           </div>
           <div>
-            <label className="label-field">Fecha y hora inicio</label>
-            <input
-              type="datetime-local"
-              required
-              value={form.fechaInicio}
-              onChange={(e) => setForm({ ...form, fechaInicio: e.target.value })}
+            <label className="label-field">Periodicidad</label>
+            <select
+              value={form.periodicidad || 'unica'}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  periodicidad: e.target.value as 'unica' | 'semanal' | 'mensual',
+                })
+              }
               className="input-field"
-            />
+            >
+              <option value="unica">Fecha única</option>
+              <option value="semanal">Semanal (todas las semanas)</option>
+              <option value="mensual">Mensual (todos los meses)</option>
+            </select>
           </div>
-          <div>
-            <label className="label-field">Fecha y hora fin</label>
-            <input
-              type="datetime-local"
-              required
-              value={form.fechaFin}
-              onChange={(e) => setForm({ ...form, fechaFin: e.target.value })}
-              className="input-field"
-            />
-          </div>
+          {form.periodicidad === 'semanal' ? (
+            <>
+              <div>
+                <label className="label-field">Día de la semana</label>
+                <select
+                  value={typeof form.diaSemana === 'number' ? form.diaSemana : 4}
+                  onChange={(e) => setForm({ ...form, diaSemana: Number(e.target.value) })}
+                  className="input-field"
+                >
+                  {DIAS_SEMANA.map((d) => (
+                    <option key={d.value} value={d.value}>
+                      Todos los {d.label.toLowerCase()}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="label-field">Hora inicio</label>
+                <input
+                  type="time"
+                  required
+                  value={form.horaInicio || '19:00'}
+                  onChange={(e) => setForm({ ...form, horaInicio: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label-field">Hora fin</label>
+                <input
+                  type="time"
+                  required
+                  value={form.horaFin || '21:00'}
+                  onChange={(e) => setForm({ ...form, horaFin: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+            </>
+          ) : form.periodicidad === 'mensual' ? (
+            <>
+              <div>
+                <label className="label-field">Día de referencia</label>
+                <input
+                  type="date"
+                  required
+                  value={(form.fechaInicio || '').slice(0, 10)}
+                  onChange={(e) => setForm({ ...form, fechaInicio: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label-field">Hora inicio</label>
+                <input
+                  type="time"
+                  required
+                  value={form.horaInicio || '19:00'}
+                  onChange={(e) => setForm({ ...form, horaInicio: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label-field">Hora fin</label>
+                <input
+                  type="time"
+                  required
+                  value={form.horaFin || '21:00'}
+                  onChange={(e) => setForm({ ...form, horaFin: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <label className="label-field">Fecha y hora inicio</label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={form.fechaInicio}
+                  onChange={(e) => setForm({ ...form, fechaInicio: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label-field">Fecha y hora fin</label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={form.fechaFin}
+                  onChange={(e) => setForm({ ...form, fechaFin: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+            </>
+          )}
           <div>
             <label className="label-field">Categoría</label>
             <select

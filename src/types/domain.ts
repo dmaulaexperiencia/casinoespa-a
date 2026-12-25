@@ -106,6 +106,11 @@ export interface Actividad {
   precioNoSocio?: number;
   estado: 'borrador' | 'publicada' | 'cerrada' | 'cancelada';
   accesoInscripcion: 'todos' | 'socios';
+  periodicidad?: 'unica' | 'semanal' | 'mensual';
+  diaSemana?: number; // 0 = Domingo, 1 = Lunes ... 6 = Sábado
+  horaInicio?: string; // HH:mm
+  horaFin?: string; // HH:mm
+  fechasSuspendidas?: string[]; // YYYY-MM-DD
   imagenUrl?: string;
   responsable: string;
 }
