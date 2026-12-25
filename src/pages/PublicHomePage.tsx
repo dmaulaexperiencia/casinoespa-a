@@ -291,36 +291,40 @@ export function PublicHomePage() {
         </div>
       </header>
 
-      {/* Hero elegante con efecto parallax */}
+      {/* Hero elegante con imagen del salón de billar, transparencia y efecto parallax */}
       <section
         id="inicio"
-        className="relative overflow-hidden bg-gradient-to-br from-forest-950 via-forest-900 to-earth-950 text-earth-50"
+        className="relative overflow-hidden bg-forest-950 text-earth-50"
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-20"
+          className="pointer-events-none absolute inset-0 opacity-45"
           style={{
-            backgroundImage: "url('/images/interior-casino.jpg')",
+            backgroundImage: "url('/images/salon-billar.jpg')",
             backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            transform: `translate3d(0, ${Math.min(scrollY * 0.22, 90)}px, 0) scale(1.08)`,
+            backgroundPosition: 'center 42%',
+            transform: `translate3d(0, ${Math.min(scrollY * 0.28, 110)}px, 0) scale(1.1)`,
             willChange: 'transform',
           }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-forest-950/90 via-forest-900/85 to-earth-950/90"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-forest-950/92 via-forest-950/75 to-earth-950/60"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-forest-950/80 to-transparent"
         />
         <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:items-center lg:px-8 lg:py-28">
           <div className="lg:col-span-7">
-            <p className="animate-gentle-float tag-float inline-flex items-center gap-2 rounded-full border border-earth-400/30 bg-earth-500/15 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-earth-200">
-              <Sparkles className="h-3.5 w-3.5" />
+            <p className="animate-gentle-float tag-float inline-flex items-center gap-2 rounded-full border border-earth-300/40 bg-forest-950/50 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-earth-200 backdrop-blur-sm">
+              <Sparkles className="h-3.5 w-3.5 text-earth-300" />
               Tradición, Cultura y Encuentro
             </p>
-            <h1 className="mt-5 font-display text-5xl font-semibold leading-[1.08] text-earth-50 sm:text-6xl">
+            <h1 className="mt-5 font-display text-5xl font-semibold leading-[1.06] text-earth-50 drop-shadow-sm sm:text-6xl">
               Un espacio histórico para la vida social y cultural de nuestra ciudad.
             </h1>
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-forest-200 sm:text-lg">
+            <p className="mt-5 max-w-2xl text-base leading-relaxed text-earth-100/90 sm:text-lg">
               En <strong>CasinoEspaña</strong> reunimos a socios, familias y amantes de las artes
               en torno a conferencias, tertulias, conciertos, torneos y celebraciones en un entorno
               sereno y distinguido.
@@ -346,10 +350,10 @@ export function PublicHomePage() {
           <div
             className="lg:col-span-5"
             style={{
-              transform: `translate3d(0, ${Math.min(scrollY * -0.06, 0)}px, 0)`,
+              transform: `translate3d(0, ${Math.min(scrollY * -0.08, 0)}px, 0)`,
             }}
           >
-            <div className="overflow-hidden rounded-3xl border-2 border-earth-400/40 bg-forest-900/75 shadow-2xl transition duration-500 hover:border-earth-300/60">
+            <div className="overflow-hidden rounded-3xl border border-earth-300/35 bg-forest-950/65 shadow-2xl backdrop-blur-md transition duration-500 hover:border-earth-300/60">
               <div className="relative aspect-[4/3] w-full overflow-hidden">
                 <img
                   src="/images/interior-casino.jpg"
