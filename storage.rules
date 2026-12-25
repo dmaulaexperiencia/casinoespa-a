@@ -3,22 +3,33 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
+    // La app usa una base Firestore con nombre (firebase.json -> firestore.database).
+    // Las reglas de Storage no permiten sustituir el ID por una variable de entorno,
+    // por eso la ruta debe coincidir exactamente con la base configurada.
+    function userDoc() {
+      return firestore.get(/databases/ai-studio-c1892a4b-a9d1-4970-83b3-ccceb7749258/documents/users/$(request.auth.uid));
+    }
+
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function userDoc() {
-      return firestore.get(/databases/ai-studio-c1892a4b-a9d1-4970-83b3-ccceb7749258/documents/users/$(request.auth.uid)).data;
+    function userExists() {
+      return isSignedIn() && firestore.exists(/databases/ai-studio-c1892a4b-a9d1-4970-83b3-ccceb7749258/documents/users/$(request.auth.uid));
+    }
+
+    function userData() {
+      return userDoc().data;
     }
 
     function isActiveUser() {
-      return isSignedIn()
-        && firestore.exists(/databases/ai-studio-c1892a4b-a9d1-4970-83b3-ccceb7749258/documents/users/$(request.auth.uid))
-        && userDoc().activo == true;
+      return userExists()
+        && (userData().get('activo', false) == true || userData().get('active', false) == true);
     }
 
     function hasAnyRole(roles) {
-      return isActiveUser() && userDoc().role in roles;
+      return isActiveUser()
+        && (userData().get('role', '') in roles || userData().get('roleId', '') in roles);
     }
 
     function isAllowedSize() {
@@ -42,6 +53,16 @@ service firebase.storage {
     match /documentos/junta/{allPaths=**} {
       allow read: if hasAnyRole(['admin', 'secretario', 'tesorero']);
       allow write: if hasAnyRole(['admin', 'secretario', 'tesorero']) && isAllowedSize() && isAllowedDocumentType();
+    }
+
+    // Documentación restringida a Tesorería
+    match /documentos/tesoreria/{allPaths=**} {
+      allow read, write: if hasAnyRole(['admin', 'tesorero']) && isAllowedSize() && isAllowedDocumentType();
+    }
+
+    // Documentación restringida a Secretaría
+    match /documentos/secretaria/{allPaths=**} {
+      allow read, write: if hasAnyRole(['admin', 'secretario']) && isAllowedSize() && isAllowedDocumentType();
     }
 
     // Justificantes económicos (facturas, subvenciones, recibos)

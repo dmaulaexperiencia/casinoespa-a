@@ -14,6 +14,13 @@ import { EmptyState, formatDate, Modal, PageHeader } from '../components/ui';
 
 const MAX_INLINE_FILE_BYTES = 700 * 1024; // 700 KB para compatibilidad con plan Spark sin Blaze
 
+const VISIBILIDAD_LABELS: Record<VisibilidadDocumento, string> = {
+  socios: 'Socios (General)',
+  junta: 'Junta Directiva',
+  secretaria: 'Solo Secretaría',
+  tesoreria: 'Solo Tesorería',
+};
+
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -45,6 +52,15 @@ export function DocumentacionPage() {
   );
 
   useEffect(() => {
+    if (
+      allowedVisibilities.length > 0 &&
+      !allowedVisibilities.includes(visibilidad)
+    ) {
+      setVisibilidad(allowedVisibilities[0]);
+    }
+  }, [allowedVisibilities, visibilidad]);
+
+  useEffect(() => {
     if (allowedVisibilities.length === 0) {
       setDocs([]);
       return;
@@ -71,6 +87,10 @@ export function DocumentacionPage() {
     e.preventDefault();
     if (!profile || !auditActor) return;
     setError(null);
+    if (!allowedVisibilities.includes(visibilidad)) {
+      setError('Tu rol no tiene permiso para publicar documentos con esa visibilidad.');
+      return;
+    }
     setUploading(true);
     try {
       let archivoUrl = '';
@@ -234,10 +254,11 @@ export function DocumentacionPage() {
                 onChange={(e) => setVisibilidad(e.target.value as VisibilidadDocumento)}
                 className="input-field"
               >
-                <option value="socios">Socios (General)</option>
-                <option value="junta">Junta Directiva</option>
-                <option value="secretaria">Solo Secretaría</option>
-                <option value="tesoreria">Solo Tesorería</option>
+                {allowedVisibilities.map((v) => (
+                  <option key={v} value={v}>
+                    {VISIBILIDAD_LABELS[v]}
+                  </option>
+                ))}
               </select>
             </div>
             <div>

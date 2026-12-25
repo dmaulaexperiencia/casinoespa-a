@@ -180,6 +180,114 @@ const fotoBase = {
   subidoPorNombre: 'Admin',
 };
 
+const categoriaBase = {
+  nombre: 'Categoría de prueba',
+  ambito: 'actividades',
+  color: '#3b6448',
+  descripcion: 'Descripción de la categoría',
+  activa: true,
+  orden: 1,
+};
+
+const contabilidadBase = {
+  fecha: '2026-01-15',
+  concepto: 'Cuota social',
+  tipo: 'haber',
+  cuenta: '572 - Bancos',
+  importe: 25,
+  referenciaModulo: 'manual',
+  notas: '',
+};
+
+const ingresoBase = {
+  fecha: '2026-01-15',
+  concepto: 'Cuota social',
+  categoriaId: '',
+  importe: 25,
+  metodoPago: 'transferencia',
+  estado: 'cobrado',
+};
+
+const gastoBase = {
+  fecha: '2026-01-15',
+  concepto: 'Material de taller',
+  proveedor: 'Papelería Central',
+  categoriaId: '',
+  importe: 40,
+  metodoPago: 'tarjeta',
+  estado: 'pagado',
+};
+
+const subvencionBase = {
+  titulo: 'Subvención cultural',
+  organismo: 'Ayuntamiento',
+  expediente: 'EXP-2026-01',
+  importeSolicitado: 3000,
+  importeConcedido: 1500,
+  estado: 'solicitada',
+  fechaSolicitud: '2026-01-15',
+  fechaJustificacionLimite: '',
+  notas: '',
+};
+
+const presupuestoBase = {
+  ejercicio: 2026,
+  nombre: 'Actividades culturales',
+  tipo: 'gasto',
+  categoriaId: '',
+  importeAsignado: 5000,
+  importeEjecutado: 0,
+  notas: '',
+};
+
+const informeBase = {
+  titulo: 'Informe de prueba',
+  tipo: 'integral',
+  periodo: '2026',
+  resumen: 'Resumen ejecutivo de prueba',
+  generadoPorUid: 'admin-1',
+  generadoPorNombre: 'Admin',
+  fechaGeneracion: iso,
+};
+
+const webContenidoBase = {
+  nuestraCasaEyebrow: 'Nuestra Casa',
+  nuestraCasaTitulo: 'Título de prueba',
+  pilares: [
+    {
+      id: 'pilar-1',
+      titulo: 'Patrimonio',
+      descripcion: 'Descripción del pilar',
+      icono: 'landmark',
+    },
+  ],
+  historiaEyebrow: 'Historia',
+  historiaTitulo: 'Título histórico',
+  historiaSubtitulo: 'Subtítulo histórico',
+  capitulosHistoria: [
+    {
+      id: 'cap-1',
+      pestana: 'Orígenes',
+      epoca: 'Fundación',
+      titulo: 'Capítulo de prueba',
+      contenido: 'Contenido del capítulo',
+      imagenUrl: '',
+      pieFoto: '',
+    },
+  ],
+  horarioGeneralDiario: '09:30 - 22:30',
+  actividadesDiarias: [
+    {
+      id: 'diaria-1',
+      titulo: 'Billar',
+      detalle: 'Partidas diarias',
+      horario: 'Diario',
+      activa: true,
+    },
+  ],
+  updatedAt: iso,
+};
+
 async function seedEntorno() {
   await rulesEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
@@ -207,6 +315,13 @@ async function seedEntorno() {
     await setDoc(doc(db, 'actividades', 'act-pub-todos'), {
       ...actividadBase,
       titulo: 'Actividad pública',
+      estado: 'publicada',
+      accesoInscripcion: 'todos',
+    });
+    await setDoc(doc(db, 'actividades', 'act-pub-gratis'), {
+      ...actividadBase,
+      titulo: 'Actividad gratuita',
+      precioSocio: 0,
       estado: 'publicada',
       accesoInscripcion: 'todos',
     });
@@ -289,6 +404,16 @@ async function seedEntorno() {
       contactoEmail: 'socio1@test.es',
       contactoTelefono: '600222333',
     });
+
+    // Resto de colecciones con un documento válido de referencia.
+    await setDoc(doc(db, 'categorias', 'cat-1'), categoriaBase);
+    await setDoc(doc(db, 'contabilidad', 'asiento-1'), contabilidadBase);
+    await setDoc(doc(db, 'ingresos', 'ingreso-1'), ingresoBase);
+    await setDoc(doc(db, 'gastos', 'gasto-1'), gastoBase);
+    await setDoc(doc(db, 'subvenciones', 'subv-1'), subvencionBase);
+    await setDoc(doc(db, 'presupuestos', 'presu-1'), presupuestoBase);
+    await setDoc(doc(db, 'informes', 'informe-1'), informeBase);
+    await setDoc(doc(db, 'web_contenido', 'principal'), webContenidoBase);
   });
 }
 
@@ -546,6 +671,51 @@ rulesSuite('Reglas de Firestore (emulador)', () => {
         await assertSucceeds(getDocs(collection(db, 'actividades')));
       }
     });
+
+    it('solo Admin/Secretaría pueden crear o editar actividades con campos validados', async () => {
+      const nueva = { ...actividadBase, titulo: 'Nueva actividad' };
+      await assertSucceeds(addDoc(collection(firestoreFor('sec-1'), 'actividades'), nueva));
+      await assertSucceeds(addDoc(collection(firestoreFor('admin-1'), 'actividades'), nueva));
+      await assertFails(addDoc(collection(firestoreFor('tes-1'), 'actividades'), nueva));
+      await assertFails(addDoc(collection(firestoreFor('socio-1'), 'actividades'), nueva));
+      await assertFails(addDoc(collection(firestoreFor(), 'actividades'), nueva));
+
+      const admin = firestoreFor('admin-1');
+      await assertFails(
+        addDoc(collection(admin, 'actividades'), { ...nueva, estado: 'inventado' })
+      );
+      await assertFails(
+        addDoc(collection(admin, 'actividades'), { ...nueva, precioSocio: -1 })
+      );
+      await assertFails(
+        addDoc(collection(admin, 'actividades'), { ...nueva, aforoMaximo: 10001 })
+      );
+      await assertFails(
+        addDoc(collection(admin, 'actividades'), { ...nueva, diaSemana: 7 })
+      );
+      await assertFails(
+        addDoc(collection(admin, 'actividades'), { ...nueva, titulo: 'T'.repeat(201) })
+      );
+      await assertFails(
+        addDoc(collection(admin, 'actividades'), { ...nueva, extra: 'no permitido' })
+      );
+
+      await assertSucceeds(
+        updateDoc(doc(admin, 'actividades', 'act-pub-todos'), {
+          fechasSuspendidas: ['2027-01-11'],
+        })
+      );
+      await assertFails(
+        updateDoc(doc(firestoreFor('tes-1'), 'actividades', 'act-pub-todos'), {
+          titulo: 'No permitido',
+        })
+      );
+      await assertFails(
+        updateDoc(doc(admin, 'actividades', 'act-pub-todos'), { fechasSuspendidas: 'ayer' })
+      );
+      await assertFails(deleteDoc(doc(firestoreFor('sec-1'), 'actividades', 'act-pub-todos')));
+      await assertSucceeds(deleteDoc(doc(admin, 'actividades', 'act-pub-todos')));
+    });
   });
 
   describe('inscripciones', () => {
@@ -598,6 +768,75 @@ rulesSuite('Reglas de Firestore (emulador)', () => {
         addDoc(collection(anon, 'inscripciones'), {
           ...inscripcionPublica,
           extra: 'no permitido',
+        })
+      );
+    });
+
+    it('exige importe y pagado coherentes con el precio de la actividad', async () => {
+      const anon = firestoreFor();
+      await assertSucceeds(
+        addDoc(collection(anon, 'inscripciones'), {
+          ...inscripcionPublica,
+          actividadId: 'act-pub-gratis',
+          importe: 0,
+          pagado: true,
+        })
+      );
+      await assertFails(
+        addDoc(collection(anon, 'inscripciones'), {
+          ...inscripcionPublica,
+          actividadId: 'act-pub-gratis',
+          importe: 0,
+          pagado: false,
+        })
+      );
+      await assertFails(
+        addDoc(collection(anon, 'inscripciones'), {
+          ...inscripcionPublica,
+          pagado: true,
+        })
+      );
+      await assertFails(
+        addDoc(collection(anon, 'inscripciones'), {
+          ...inscripcionPublica,
+          importe: 9,
+        })
+      );
+      await assertFails(
+        addDoc(collection(anon, 'inscripciones'), {
+          ...inscripcionPublica,
+          estado: 'lista_espera',
+        })
+      );
+
+      const socio = firestoreFor('socio-1');
+      await assertSucceeds(
+        addDoc(collection(socio, 'inscripciones'), {
+          ...inscripcionPublica,
+          actividadId: 'act-pub-gratis',
+          socioUid: 'socio-1',
+          socioNombre: 'Socio Uno',
+          importe: 0,
+          pagado: true,
+        })
+      );
+      await assertFails(
+        addDoc(collection(socio, 'inscripciones'), {
+          ...inscripcionPublica,
+          actividadId: 'act-pub-gratis',
+          socioUid: 'socio-1',
+          socioNombre: 'Socio Uno',
+          importe: 0,
+          pagado: false,
+        })
+      );
+      await assertFails(
+        addDoc(collection(socio, 'inscripciones'), {
+          ...inscripcionPublica,
+          actividadId: 'act-pub-socios',
+          socioUid: 'socio-1',
+          socioNombre: 'Socio Uno',
+          estado: 'lista_espera',
         })
       );
     });
@@ -720,6 +959,69 @@ rulesSuite('Reglas de Firestore (emulador)', () => {
   });
 
   describe('documentacion', () => {
+    it('impide publicar, mover o borrar documentos fuera de la visibilidad del rol', async () => {
+      const nuevo = {
+        titulo: 'Documento restringido',
+        descripcion: '',
+        categoriaId: '',
+        visibilidad: 'socios',
+        archivoUrl: 'https://example.test/restringido.pdf',
+        archivoNombre: 'restringido.pdf',
+        fechaSubida: iso,
+        subidoPorUid: 'sec-1',
+        subidoPorNombre: 'Secretaria',
+      };
+      const sec = firestoreFor('sec-1');
+      const tes = firestoreFor('tes-1');
+      const admin = firestoreFor('admin-1');
+
+      await assertSucceeds(
+        addDoc(collection(sec, 'documentacion'), { ...nuevo, visibilidad: 'secretaria' })
+      );
+      await assertSucceeds(
+        addDoc(collection(tes, 'documentacion'), {
+          ...nuevo,
+          visibilidad: 'tesoreria',
+          subidoPorUid: 'tes-1',
+          subidoPorNombre: 'Tesorero',
+        })
+      );
+      await assertFails(
+        addDoc(collection(sec, 'documentacion'), {
+          ...nuevo,
+          visibilidad: 'tesoreria',
+        })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'documentacion'), {
+          ...nuevo,
+          visibilidad: 'secretaria',
+          subidoPorUid: 'tes-1',
+        })
+      );
+      await assertFails(
+        addDoc(collection(sec, 'documentacion'), { ...nuevo, subidoPorUid: 'admin-1' })
+      );
+
+      await assertFails(
+        updateDoc(doc(sec, 'documentacion', 'doc-tesoreria'), { titulo: 'No permitido' })
+      );
+      await assertFails(deleteDoc(doc(sec, 'documentacion', 'doc-tesoreria')));
+      await assertFails(
+        updateDoc(doc(sec, 'documentacion', 'doc-socios'), { visibilidad: 'tesoreria' })
+      );
+      await assertSucceeds(
+        updateDoc(doc(sec, 'documentacion', 'doc-socios'), { visibilidad: 'secretaria' })
+      );
+      await assertSucceeds(
+        updateDoc(doc(tes, 'documentacion', 'doc-junta'), { visibilidad: 'tesoreria' })
+      );
+      await assertSucceeds(
+        updateDoc(doc(sec, 'documentacion', 'doc-socios'), { titulo: 'Renombrado por Secretaría' })
+      );
+      await assertSucceeds(deleteDoc(doc(admin, 'documentacion', 'doc-tesoreria')));
+    });
+
     it('cada rol solo puede consultar y leer los niveles de visibilidad permitidos', async () => {
       const anon = firestoreFor();
       await assertFails(getDoc(doc(anon, 'documentacion', 'doc-socios')));
@@ -934,6 +1236,426 @@ rulesSuite('Reglas de Firestore (emulador)', () => {
       );
       await assertFails(deleteDoc(doc(firestoreFor('tes-1'), 'galeria', 'foto-publica')));
       await assertSucceeds(deleteDoc(doc(firestoreFor('sec-1'), 'galeria', 'foto-publica')));
+    });
+  });
+
+  describe('categorias', () => {
+    it('solo permite leer a usuarios activos y escribir con allowlist a Admin/Secretaría/Tesorería', async () => {
+      await assertSucceeds(
+        getDoc(doc(firestoreFor('socio-1'), 'categorias', 'cat-1'))
+      );
+      await assertFails(getDoc(doc(firestoreFor(), 'categorias', 'cat-1')));
+      await assertFails(
+        getDoc(doc(firestoreFor('inactivo-1'), 'categorias', 'cat-1'))
+      );
+
+      const nueva = { ...categoriaBase, nombre: 'Nueva categoría' };
+      for (const uid of ['admin-1', 'sec-1', 'tes-1']) {
+        await assertSucceeds(addDoc(collection(firestoreFor(uid), 'categorias'), nueva));
+      }
+      await assertFails(addDoc(collection(firestoreFor('socio-1'), 'categorias'), nueva));
+      await assertFails(addDoc(collection(firestoreFor(), 'categorias'), nueva));
+
+      const admin = firestoreFor('admin-1');
+      await assertFails(
+        addDoc(collection(admin, 'categorias'), { ...nueva, ambito: 'inventado' })
+      );
+      await assertFails(
+        addDoc(collection(admin, 'categorias'), { ...nueva, color: 'verde' })
+      );
+      await assertFails(
+        addDoc(collection(admin, 'categorias'), { ...nueva, orden: -1 })
+      );
+      await assertFails(
+        addDoc(collection(admin, 'categorias'), { ...nueva, nombre: 'N'.repeat(81) })
+      );
+      await assertFails(
+        addDoc(collection(admin, 'categorias'), { ...nueva, extra: 'no permitido' })
+      );
+
+      await assertSucceeds(
+        updateDoc(doc(firestoreFor('tes-1'), 'categorias', 'cat-1'), { activa: false })
+      );
+      await assertFails(
+        updateDoc(doc(firestoreFor('socio-1'), 'categorias', 'cat-1'), { activa: false })
+      );
+      await assertFails(
+        updateDoc(doc(admin, 'categorias', 'cat-1'), { color: '#fff' })
+      );
+      await assertFails(
+        deleteDoc(doc(firestoreFor('socio-1'), 'categorias', 'cat-1'))
+      );
+      await assertSucceeds(deleteDoc(doc(firestoreFor('tes-1'), 'categorias', 'cat-1')));
+    });
+  });
+
+  describe('contabilidad', () => {
+    it('restringe lectura/escritura y valida todos los campos del asiento', async () => {
+      for (const uid of ['admin-1', 'tes-1']) {
+        await assertSucceeds(getDoc(doc(firestoreFor(uid), 'contabilidad', 'asiento-1')));
+        await assertSucceeds(
+          addDoc(collection(firestoreFor(uid), 'contabilidad'), {
+            ...contabilidadBase,
+            concepto: `Asiento de ${uid}`,
+          })
+        );
+      }
+      await assertFails(getDoc(doc(firestoreFor('sec-1'), 'contabilidad', 'asiento-1')));
+      await assertFails(getDoc(doc(firestoreFor('socio-1'), 'contabilidad', 'asiento-1')));
+      await assertFails(
+        addDoc(collection(firestoreFor('sec-1'), 'contabilidad'), contabilidadBase)
+      );
+
+      const tes = firestoreFor('tes-1');
+      await assertFails(
+        addDoc(collection(tes, 'contabilidad'), { ...contabilidadBase, importe: -1 })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'contabilidad'), { ...contabilidadBase, tipo: 'otro' })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'contabilidad'), { ...contabilidadBase, concepto: '' })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'contabilidad'), {
+          ...contabilidadBase,
+          referenciaModulo: 'inventado',
+        })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'contabilidad'), { ...contabilidadBase, extra: 'no permitido' })
+      );
+
+      await assertSucceeds(
+        updateDoc(doc(tes, 'contabilidad', 'asiento-1'), { notas: 'Actualizado' })
+      );
+      await assertFails(
+        updateDoc(doc(tes, 'contabilidad', 'asiento-1'), { importe: -1 })
+      );
+      await assertFails(
+        updateDoc(doc(firestoreFor('sec-1'), 'contabilidad', 'asiento-1'), { notas: 'No' })
+      );
+      await assertFails(deleteDoc(doc(tes, 'contabilidad', 'asiento-1')));
+      await assertSucceeds(
+        deleteDoc(doc(firestoreFor('admin-1'), 'contabilidad', 'asiento-1'))
+      );
+    });
+  });
+
+  describe('ingresos', () => {
+    it('solo Admin/Tesorería leen y escriben con validaciones y borrado exclusivo de Admin', async () => {
+      for (const uid of ['admin-1', 'tes-1']) {
+        await assertSucceeds(getDoc(doc(firestoreFor(uid), 'ingresos', 'ingreso-1')));
+        await assertSucceeds(
+          addDoc(collection(firestoreFor(uid), 'ingresos'), {
+            ...ingresoBase,
+            concepto: `Ingreso de ${uid}`,
+          })
+        );
+      }
+      await assertFails(getDoc(doc(firestoreFor('sec-1'), 'ingresos', 'ingreso-1')));
+      await assertFails(getDoc(doc(firestoreFor('socio-1'), 'ingresos', 'ingreso-1')));
+      await assertFails(addDoc(collection(firestoreFor('sec-1'), 'ingresos'), ingresoBase));
+
+      const tes = firestoreFor('tes-1');
+      await assertFails(
+        addDoc(collection(tes, 'ingresos'), { ...ingresoBase, importe: -5 })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'ingresos'), { ...ingresoBase, metodoPago: 'bitcoin' })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'ingresos'), { ...ingresoBase, estado: 'pagado' })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'ingresos'), { ...ingresoBase, concepto: '' })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'ingresos'), { ...ingresoBase, extra: 'no permitido' })
+      );
+
+      await assertSucceeds(
+        updateDoc(doc(tes, 'ingresos', 'ingreso-1'), { estado: 'pendiente' })
+      );
+      await assertFails(
+        updateDoc(doc(tes, 'ingresos', 'ingreso-1'), { metodoPago: 'bitcoin' })
+      );
+      await assertFails(deleteDoc(doc(tes, 'ingresos', 'ingreso-1')));
+      await assertSucceeds(deleteDoc(doc(firestoreFor('admin-1'), 'ingresos', 'ingreso-1')));
+    });
+  });
+
+  describe('gastos', () => {
+    it('solo Admin/Tesorería leen y escriben con validaciones y borrado exclusivo de Admin', async () => {
+      for (const uid of ['admin-1', 'tes-1']) {
+        await assertSucceeds(getDoc(doc(firestoreFor(uid), 'gastos', 'gasto-1')));
+        await assertSucceeds(
+          addDoc(collection(firestoreFor(uid), 'gastos'), {
+            ...gastoBase,
+            concepto: `Gasto de ${uid}`,
+          })
+        );
+      }
+      await assertFails(getDoc(doc(firestoreFor('sec-1'), 'gastos', 'gasto-1')));
+      await assertFails(getDoc(doc(firestoreFor('socio-1'), 'gastos', 'gasto-1')));
+      await assertFails(addDoc(collection(firestoreFor('sec-1'), 'gastos'), gastoBase));
+
+      const tes = firestoreFor('tes-1');
+      await assertFails(
+        addDoc(collection(tes, 'gastos'), { ...gastoBase, importe: -5 })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'gastos'), { ...gastoBase, proveedor: 'P'.repeat(201) })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'gastos'), { ...gastoBase, estado: 'cobrado' })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'gastos'), { ...gastoBase, extra: 'no permitido' })
+      );
+
+      await assertSucceeds(
+        updateDoc(doc(tes, 'gastos', 'gasto-1'), { estado: 'pendiente' })
+      );
+      await assertFails(
+        updateDoc(doc(tes, 'gastos', 'gasto-1'), { metodoPago: 'cheque' })
+      );
+      await assertFails(deleteDoc(doc(tes, 'gastos', 'gasto-1')));
+      await assertSucceeds(deleteDoc(doc(firestoreFor('admin-1'), 'gastos', 'gasto-1')));
+    });
+  });
+
+  describe('subvenciones', () => {
+    it('permite lectura a Secretaría y escritura a Admin/Tesorería con campos validados', async () => {
+      for (const uid of ['admin-1', 'tes-1', 'sec-1']) {
+        await assertSucceeds(getDoc(doc(firestoreFor(uid), 'subvenciones', 'subv-1')));
+      }
+      await assertFails(getDoc(doc(firestoreFor('socio-1'), 'subvenciones', 'subv-1')));
+      await assertFails(getDoc(doc(firestoreFor(), 'subvenciones', 'subv-1')));
+
+      await assertSucceeds(
+        addDoc(collection(firestoreFor('tes-1'), 'subvenciones'), {
+          ...subvencionBase,
+          titulo: 'Subvención de Tesorería',
+        })
+      );
+      await assertFails(
+        addDoc(collection(firestoreFor('sec-1'), 'subvenciones'), subvencionBase)
+      );
+
+      const tes = firestoreFor('tes-1');
+      await assertFails(
+        addDoc(collection(tes, 'subvenciones'), { ...subvencionBase, importeSolicitado: -1 })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'subvenciones'), { ...subvencionBase, importeConcedido: -1 })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'subvenciones'), { ...subvencionBase, estado: 'otorgada' })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'subvenciones'), { ...subvencionBase, titulo: '' })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'subvenciones'), { ...subvencionBase, extra: 'no permitido' })
+      );
+
+      await assertSucceeds(
+        updateDoc(doc(tes, 'subvenciones', 'subv-1'), {
+          estado: 'concedida',
+          importeConcedido: 2000,
+        })
+      );
+      await assertFails(
+        updateDoc(doc(tes, 'subvenciones', 'subv-1'), { estado: 'inventado' })
+      );
+      await assertFails(
+        updateDoc(doc(firestoreFor('sec-1'), 'subvenciones', 'subv-1'), { estado: 'concedida' })
+      );
+      await assertFails(deleteDoc(doc(tes, 'subvenciones', 'subv-1')));
+      await assertSucceeds(deleteDoc(doc(firestoreFor('admin-1'), 'subvenciones', 'subv-1')));
+    });
+  });
+
+  describe('presupuestos', () => {
+    it('restringe lectura/escritura a Admin/Tesorería y valida ejercicio e importes', async () => {
+      for (const uid of ['admin-1', 'tes-1']) {
+        await assertSucceeds(getDoc(doc(firestoreFor(uid), 'presupuestos', 'presu-1')));
+        await assertSucceeds(
+          addDoc(collection(firestoreFor(uid), 'presupuestos'), {
+            ...presupuestoBase,
+            nombre: `Presupuesto de ${uid}`,
+          })
+        );
+      }
+      await assertFails(getDoc(doc(firestoreFor('sec-1'), 'presupuestos', 'presu-1')));
+      await assertFails(getDoc(doc(firestoreFor('socio-1'), 'presupuestos', 'presu-1')));
+      await assertFails(
+        addDoc(collection(firestoreFor('sec-1'), 'presupuestos'), presupuestoBase)
+      );
+
+      const tes = firestoreFor('tes-1');
+      await assertFails(
+        addDoc(collection(tes, 'presupuestos'), { ...presupuestoBase, ejercicio: 1999 })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'presupuestos'), { ...presupuestoBase, ejercicio: 2026.5 })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'presupuestos'), { ...presupuestoBase, tipo: 'otro' })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'presupuestos'), { ...presupuestoBase, importeAsignado: -1 })
+      );
+      await assertFails(
+        addDoc(collection(tes, 'presupuestos'), { ...presupuestoBase, extra: 'no permitido' })
+      );
+
+      await assertSucceeds(
+        updateDoc(doc(tes, 'presupuestos', 'presu-1'), { importeEjecutado: 1500 })
+      );
+      await assertFails(
+        updateDoc(doc(tes, 'presupuestos', 'presu-1'), { ejercicio: 2101 })
+      );
+      await assertFails(deleteDoc(doc(tes, 'presupuestos', 'presu-1')));
+      await assertSucceeds(deleteDoc(doc(firestoreFor('admin-1'), 'presupuestos', 'presu-1')));
+    });
+  });
+
+  describe('informes', () => {
+    it('solo Admin/Secretaría/Tesorería leen y crean informes propios; editar/borrar es de Admin', async () => {
+      for (const uid of ['admin-1', 'tes-1', 'sec-1']) {
+        await assertSucceeds(getDoc(doc(firestoreFor(uid), 'informes', 'informe-1')));
+      }
+      await assertFails(getDoc(doc(firestoreFor('socio-1'), 'informes', 'informe-1')));
+      await assertFails(getDoc(doc(firestoreFor(), 'informes', 'informe-1')));
+
+      await assertSucceeds(
+        addDoc(collection(firestoreFor('sec-1'), 'informes'), {
+          ...informeBase,
+          generadoPorUid: 'sec-1',
+        })
+      );
+      await assertSucceeds(
+        addDoc(collection(firestoreFor('tes-1'), 'informes'), {
+          ...informeBase,
+          generadoPorUid: 'tes-1',
+        })
+      );
+      await assertFails(
+        addDoc(collection(firestoreFor('sec-1'), 'informes'), informeBase)
+      );
+      await assertFails(
+        addDoc(collection(firestoreFor('socio-1'), 'informes'), informeBase)
+      );
+
+      const sec = firestoreFor('sec-1');
+      await assertFails(
+        addDoc(collection(sec, 'informes'), {
+          ...informeBase,
+          generadoPorUid: 'sec-1',
+          tipo: 'inventado',
+        })
+      );
+      await assertFails(
+        addDoc(collection(sec, 'informes'), {
+          ...informeBase,
+          generadoPorUid: 'sec-1',
+          resumen: '',
+        })
+      );
+      await assertFails(
+        addDoc(collection(sec, 'informes'), {
+          ...informeBase,
+          generadoPorUid: 'sec-1',
+          extra: 'no permitido',
+        })
+      );
+
+      await assertSucceeds(
+        updateDoc(doc(firestoreFor('admin-1'), 'informes', 'informe-1'), {
+          resumen: 'Actualizado por Admin',
+        })
+      );
+      await assertFails(
+        updateDoc(doc(sec, 'informes', 'informe-1'), { resumen: 'No permitido' })
+      );
+      await assertFails(deleteDoc(doc(sec, 'informes', 'informe-1')));
+      await assertSucceeds(deleteDoc(doc(firestoreFor('admin-1'), 'informes', 'informe-1')));
+    });
+  });
+
+  describe('web_contenido', () => {
+    it('es de lectura pública, escritura Admin/Secretaría y valida estructura y tamaño de listas', async () => {
+      await assertSucceeds(
+        getDoc(doc(firestoreFor(), 'web_contenido', 'principal'))
+      );
+      await assertSucceeds(
+        getDoc(doc(firestoreFor('socio-1'), 'web_contenido', 'principal'))
+      );
+
+      const nuevo = { ...webContenidoBase, historiaTitulo: 'Nuevo título' };
+      await assertSucceeds(
+        addDoc(collection(firestoreFor('sec-1'), 'web_contenido'), nuevo)
+      );
+      await assertSucceeds(
+        addDoc(collection(firestoreFor('admin-1'), 'web_contenido'), nuevo)
+      );
+      await assertFails(
+        addDoc(collection(firestoreFor('tes-1'), 'web_contenido'), nuevo)
+      );
+      await assertFails(
+        addDoc(collection(firestoreFor('socio-1'), 'web_contenido'), nuevo)
+      );
+      await assertFails(addDoc(collection(firestoreFor(), 'web_contenido'), nuevo));
+
+      const admin = firestoreFor('admin-1');
+      await assertFails(
+        addDoc(collection(admin, 'web_contenido'), { ...nuevo, pilares: 'no es lista' })
+      );
+      await assertFails(
+        addDoc(collection(admin, 'web_contenido'), {
+          ...nuevo,
+          pilares: Array.from({ length: 13 }, () => webContenidoBase.pilares[0]),
+        })
+      );
+      await assertFails(
+        addDoc(collection(admin, 'web_contenido'), {
+          ...nuevo,
+          capitulosHistoria: Array.from(
+            { length: 25 },
+            () => webContenidoBase.capitulosHistoria[0]
+          ),
+        })
+      );
+      await assertFails(
+        addDoc(collection(admin, 'web_contenido'), {
+          ...nuevo,
+          actividadesDiarias: Array.from(
+            { length: 25 },
+            () => webContenidoBase.actividadesDiarias[0]
+          ),
+        })
+      );
+      await assertFails(
+        addDoc(collection(admin, 'web_contenido'), { ...nuevo, extra: 'no permitido' })
+      );
+      const sinEyebrow: Record<string, unknown> = { ...nuevo };
+      delete sinEyebrow.nuestraCasaEyebrow;
+      await assertFails(addDoc(collection(admin, 'web_contenido'), sinEyebrow));
+
+      await assertSucceeds(
+        updateDoc(doc(firestoreFor('sec-1'), 'web_contenido', 'principal'), {
+          historiaTitulo: 'Actualizado por Secretaría',
+        })
+      );
+      await assertFails(
+        updateDoc(doc(firestoreFor('tes-1'), 'web_contenido', 'principal'), {
+          historiaTitulo: 'No permitido',
+        })
+      );
+      await assertFails(deleteDoc(doc(firestoreFor('sec-1'), 'web_contenido', 'principal')));
+      await assertSucceeds(deleteDoc(doc(admin, 'web_contenido', 'principal')));
     });
   });
 });
