@@ -298,7 +298,7 @@ export function PublicHomePage() {
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -bottom-24 inset-x-0 opacity-35"
+          className="pointer-events-none absolute -top-24 -bottom-24 inset-x-0 opacity-[0.28]"
           style={{
             backgroundImage: "url('/images/salon-billar.jpg')",
             backgroundSize: 'cover',
@@ -309,7 +309,7 @@ export function PublicHomePage() {
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-forest-950/92 via-forest-950/75 to-earth-950/60"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-forest-950/94 via-forest-950/82 to-earth-950/70"
         />
         <div
           aria-hidden="true"
