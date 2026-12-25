@@ -1,33 +1,52 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar as CalendarIcon, MapPin, Plus, Trash2 } from 'lucide-react';
+import { Calendar as CalendarIcon, Edit3, MapPin, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { canViewJuntaEvents } from '../lib/permissions';
 import {
   createDocument,
   orderBy,
   removeDocument,
   subscribeCollection,
+  updateDocument,
   where,
 } from '../services/firestoreService';
 import type { EventoCalendario } from '../types/domain';
-import { EmptyState, formatDateTime, isUpcomingOrOngoing, Modal, PageHeader, StatusBadge } from '../components/ui';
+import {
+  EmptyState,
+  formatDateTime,
+  isUpcomingOrOngoing,
+  Modal,
+  PageHeader,
+  StatusBadge,
+} from '../components/ui';
+
+function toDateTimeInput(val?: unknown): string {
+  if (!val) return new Date().toISOString().slice(0, 16);
+  if (typeof val === 'string') {
+    return val.length === 10 ? `${val}T19:00` : val.slice(0, 16);
+  }
+  return new Date().toISOString().slice(0, 16);
+}
+
+const DEFAULT_FORM: Omit<EventoCalendario, 'id'> = {
+  titulo: '',
+  descripcion: '',
+  fechaInicio: new Date().toISOString().slice(0, 16),
+  fechaFin: new Date().toISOString().slice(0, 16),
+  ubicacion: 'Salón Noble — Casino España',
+  tipo: 'social',
+  visibilidad: 'socios',
+};
 
 export function CalendarioPage() {
   const { profile, canWrite, canDelete, auditActor } = useAuth();
-  const canSeeJunta = canViewJuntaEvents(profile?.role);
+  const canSeeJunta =
+    profile?.role === 'admin' || profile?.role === 'secretario' || profile?.role === 'tesorero';
 
   const [eventos, setEventos] = useState<EventoCalendario[]>([]);
   const [mostrarPasados, setMostrarPasados] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
-  const [form, setForm] = useState<Omit<EventoCalendario, 'id'>>({
-    titulo: '',
-    descripcion: '',
-    fechaInicio: new Date().toISOString().slice(0, 16),
-    fechaFin: new Date().toISOString().slice(0, 16),
-    ubicacion: 'Salón Noble — Casino España',
-    tipo: 'social',
-    visibilidad: 'socios',
-  });
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<Omit<EventoCalendario, 'id'>>(DEFAULT_FORM);
 
   useEffect(() => {
     const constraints = canSeeJunta
@@ -44,20 +63,48 @@ export function CalendarioPage() {
     return byRole.filter((e) => isUpcomingOrOngoing(e.fechaInicio, e.fechaFin));
   }, [eventos, canSeeJunta, mostrarPasados]);
 
+  const openCreate = () => {
+    setEditingId(null);
+    setForm(DEFAULT_FORM);
+    setModalOpen(true);
+  };
+
+  const openEdit = (ev: EventoCalendario) => {
+    setEditingId(ev.id);
+    setForm({
+      titulo: ev.titulo,
+      descripcion: ev.descripcion,
+      fechaInicio: toDateTimeInput(ev.fechaInicio),
+      fechaFin: toDateTimeInput(ev.fechaFin || ev.fechaInicio),
+      ubicacion: ev.ubicacion,
+      tipo: ev.tipo,
+      visibilidad: ev.visibilidad,
+    });
+    setModalOpen(true);
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auditActor) return;
-    await createDocument('calendario', form, {
-      actor: auditActor,
-      modulo: 'calendario',
-      detalle: `Programado evento "${form.titulo}"`,
-    });
+    if (editingId) {
+      await updateDocument('calendario', editingId, form, {
+        actor: auditActor,
+        modulo: 'calendario',
+        detalle: `Actualizado evento "${form.titulo}"`,
+      });
+    } else {
+      await createDocument('calendario', form, {
+        actor: auditActor,
+        modulo: 'calendario',
+        detalle: `Programado evento "${form.titulo}"`,
+      });
+    }
     setModalOpen(false);
-    setForm({ ...form, titulo: '', descripcion: '' });
+    setForm(DEFAULT_FORM);
   };
 
   const handleDelete = async (ev: EventoCalendario) => {
-    if (!auditActor || !canDelete('calendario') || !window.confirm(`¿Eliminar el evento "${ev.titulo}"?`)) return;
+    if (!auditActor || !window.confirm(`¿Eliminar el evento "${ev.titulo}"?`)) return;
     await removeDocument('calendario', ev.id, {
       actor: auditActor,
       modulo: 'calendario',
@@ -80,7 +127,7 @@ export function CalendarioPage() {
               {mostrarPasados ? 'Ocultar pasados' : 'Ver historial pasado'}
             </button>
             {canWrite('calendario') && (
-              <button type="button" onClick={() => setModalOpen(true)} className="btn-primary">
+              <button type="button" onClick={openCreate} className="btn-primary">
                 <Plus className="h-4 w-4" />
                 Nuevo evento
               </button>
@@ -91,14 +138,17 @@ export function CalendarioPage() {
 
       {visibleEventos.length === 0 ? (
         <EmptyState
-          title="Calendario vacío"
-          description="No hay eventos programados por el momento."
+          title="Sin eventos próximos"
+          description="No hay eventos próximos programados por el momento."
           icon={<CalendarIcon className="h-6 w-6" />}
         />
       ) : (
         <div className="space-y-4">
           {visibleEventos.map((ev) => (
-            <div key={ev.id} className="card-elegant flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+            <div
+              key={ev.id}
+              className="card-elegant flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
+            >
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={ev.tipo} />
@@ -109,6 +159,9 @@ export function CalendarioPage() {
                   )}
                   <span className="text-xs font-medium text-earth-700">
                     {formatDateTime(ev.fechaInicio)}
+                    {ev.fechaFin && ev.fechaFin !== ev.fechaInicio
+                      ? ` – ${formatDateTime(ev.fechaFin)}`
+                      : ''}
                   </span>
                 </div>
                 <h3 className="font-display text-2xl font-semibold text-forest-950">
@@ -120,22 +173,38 @@ export function CalendarioPage() {
                   {ev.ubicacion}
                 </p>
               </div>
-              {canDelete('calendario') && (
-                <button
-                  type="button"
-                  onClick={() => handleDelete(ev)}
-                  className="self-start rounded-xl p-2 text-earth-700 hover:bg-red-50 hover:text-red-700 sm:self-center"
-                  title="Eliminar evento"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              )}
+              <div className="flex items-center gap-1 self-start sm:self-center">
+                {canWrite('calendario') && (
+                  <button
+                    type="button"
+                    onClick={() => openEdit(ev)}
+                    className="rounded-xl p-2 text-forest-700 hover:bg-forest-100"
+                    title="Editar evento"
+                  >
+                    <Edit3 className="h-4 w-4" />
+                  </button>
+                )}
+                {canDelete('calendario') && (
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(ev)}
+                    className="rounded-xl p-2 text-earth-700 hover:bg-red-50 hover:text-red-700"
+                    title="Eliminar evento"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>
       )}
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Programar evento">
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingId ? 'Editar evento' : 'Programar evento'}
+      >
         <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className="label-field">Título del evento</label>
@@ -221,7 +290,7 @@ export function CalendarioPage() {
               Cancelar
             </button>
             <button type="submit" className="btn-primary">
-              Guardar evento
+              {editingId ? 'Guardar cambios' : 'Guardar evento'}
             </button>
           </div>
         </form>
