@@ -14,8 +14,8 @@ describe('Auditoría estática de reglas Firebase (Firestore y Storage)', () => 
   it('firestore.rules impide auto-asignación de roles privilegiados en users/{uid}', () => {
     expect(firestoreRules).toContain("request.resource.data.role == 'socio'");
     expect(firestoreRules).toContain('request.resource.data.activo == false');
-    expect(firestoreRules).toContain('request.resource.data.role == resource.data.role');
-    expect(firestoreRules).toContain('request.resource.data.activo == resource.data.activo');
+    expect(firestoreRules).toContain('request.resource.data.diff(resource.data).affectedKeys().hasOnly([');
+    expect(firestoreRules).toContain("'displayName', 'telefono', 'updatedAt'");
   });
 
   it('firestore.rules garantiza que auditoría es inmutable (sin update ni delete)', () => {

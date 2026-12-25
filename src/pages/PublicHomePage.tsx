@@ -111,8 +111,8 @@ export function PublicHomePage() {
       await createDocument('inscripciones', {
         actividadId: inscripcionAct.id,
         actividadTitulo: inscripcionAct.titulo,
-        socioUid: firebaseUser?.uid ?? 'publico',
-        socioId: profile?.socioId ?? null,
+        socioUid: isAuthenticated && firebaseUser ? firebaseUser.uid : 'publico',
+        socioId: isAuthenticated ? profile?.socioId ?? null : null,
         socioNombre: insForm.nombre.trim(),
         contactoEmail: insForm.email.trim(),
         contactoTelefono: insForm.telefono.trim(),
@@ -576,17 +576,65 @@ export function PublicHomePage() {
         </div>
 
         {eventos.length === 0 && actividades.length === 0 ? (
-          <div className="rounded-2xl border border-earth-300/70 bg-white/80 p-10 text-center">
-            <Calendar className="mx-auto mb-3 h-8 w-8 text-forest-700" />
-            <p className="font-display text-2xl font-semibold text-forest-950">
-              Próximamente nuevos eventos
-            </p>
-            <p className="mt-1 text-sm text-earth-700">
-              La Junta Directiva está preparando la agenda cultural de la temporada.
-            </p>
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-earth-300/70 bg-white/80 px-5 py-3.5 text-sm text-forest-900">
+              <span className="font-medium">
+                No hay eventos extraordinarios programados próximamente — nuestros salones mantienen
+                su actividad lúdica diaria habitual:
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-forest-100 px-3 py-1 text-xs font-semibold text-forest-800">
+                <Clock className="h-3.5 w-3.5" />
+                Todos los días · 09:30 – 22:30
+              </span>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                {
+                  titulo: 'Salón de Billar',
+                  detalle: 'Partidas diarias entre socios en nuestra mesa reglamentaria.',
+                  horario: 'Diario · 09:30 – 22:30',
+                },
+                {
+                  titulo: 'Dominó y Juegos de Salón',
+                  detalle: 'Mesas tradicionales de dominó, cartas y juegos de sobremesa.',
+                  horario: 'Tardes · 16:00 – 21:30',
+                },
+                {
+                  titulo: 'Ajedrez y Biblioteca',
+                  detalle: 'Tableros permanentes, prensa del día y fondo de lectura.',
+                  horario: 'Diario · 09:30 – 22:30',
+                },
+                {
+                  titulo: 'Tertulia y Convivencia',
+                  detalle: 'Punto de encuentro social en los salones de azulejos.',
+                  horario: 'Diario · 09:30 – 22:30',
+                },
+              ].map((item) => (
+                <div
+                  key={item.titulo}
+                  className="card-hover-lift flex flex-col justify-between rounded-2xl border border-earth-300/70 bg-white p-5 shadow-sm"
+                >
+                  <div>
+                    <span className="rounded-full bg-earth-100 px-2.5 py-0.5 text-[11px] font-semibold text-earth-800">
+                      Actividad diaria
+                    </span>
+                    <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
+                      {item.titulo}
+                    </h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-earth-800">{item.detalle}</p>
+                  </div>
+                  <p className="mt-4 flex items-center gap-1.5 border-t border-earth-200 pt-3 text-xs font-medium text-forest-800">
+                    <Clock className="h-3.5 w-3.5 text-earth-700" />
+                    {item.horario}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="space-y-8">
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {actividades.map((act) => {
               const soloSocios = act.accesoInscripcion === 'socios';
               const periodicidadLabel = getPeriodicidadLabel(act);
@@ -700,6 +748,23 @@ export function PublicHomePage() {
                 </p>
               </article>
             ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-earth-300/70 bg-white/90 px-5 py-4 text-xs sm:text-sm">
+              <div className="flex flex-wrap items-center gap-2 text-forest-900">
+                <span className="rounded-full bg-forest-900 px-2.5 py-0.5 text-[11px] font-semibold text-earth-100">
+                  Todos los días
+                </span>
+                <span>
+                  Además, nuestros salones mantienen actividad lúdica diaria: <strong>Billar</strong>,{' '}
+                  <strong>Dominó</strong>, <strong>Ajedrez</strong> y <strong>Biblioteca</strong>.
+                </span>
+              </div>
+              <span className="flex items-center gap-1.5 font-semibold text-earth-800">
+                <Clock className="h-4 w-4 text-forest-700" />
+                09:30 – 22:30
+              </span>
+            </div>
           </div>
         )}
       </section>
@@ -827,6 +892,7 @@ export function PublicHomePage() {
                     <input
                       required
                       minLength={2}
+                      maxLength={80}
                       value={socioForm.nombre}
                       onChange={(e) => setSocioForm({ ...socioForm, nombre: e.target.value })}
                       className="input-field"
@@ -838,6 +904,7 @@ export function PublicHomePage() {
                     <input
                       required
                       minLength={2}
+                      maxLength={120}
                       value={socioForm.apellidos}
                       onChange={(e) => setSocioForm({ ...socioForm, apellidos: e.target.value })}
                       className="input-field"
@@ -849,6 +916,7 @@ export function PublicHomePage() {
                     <input
                       required
                       minLength={5}
+                      maxLength={20}
                       value={socioForm.dni}
                       onChange={(e) => setSocioForm({ ...socioForm, dni: e.target.value })}
                       className="input-field"
@@ -870,6 +938,8 @@ export function PublicHomePage() {
                     <label className="label-field">Teléfono</label>
                     <input
                       required
+                      minLength={5}
+                      maxLength={30}
                       value={socioForm.telefono}
                       onChange={(e) => setSocioForm({ ...socioForm, telefono: e.target.value })}
                       className="input-field"
@@ -880,6 +950,8 @@ export function PublicHomePage() {
                     <label className="label-field">Dirección</label>
                     <input
                       required
+                      minLength={5}
+                      maxLength={200}
                       value={socioForm.direccion}
                       onChange={(e) => setSocioForm({ ...socioForm, direccion: e.target.value })}
                       className="input-field"
@@ -890,6 +962,7 @@ export function PublicHomePage() {
                     <label className="label-field">Presentación / Observaciones (opcional)</label>
                     <textarea
                       rows={2}
+                      maxLength={1000}
                       value={socioForm.motivo}
                       onChange={(e) => setSocioForm({ ...socioForm, motivo: e.target.value })}
                       className="input-field"
@@ -995,6 +1068,7 @@ export function PublicHomePage() {
               <input
                 required
                 minLength={2}
+                maxLength={120}
                 value={insForm.nombre}
                 onChange={(e) => setInsForm({ ...insForm, nombre: e.target.value })}
                 className="input-field"
@@ -1014,6 +1088,8 @@ export function PublicHomePage() {
               <label className="label-field">Teléfono</label>
               <input
                 required
+                minLength={5}
+                maxLength={30}
                 value={insForm.telefono}
                 onChange={(e) => setInsForm({ ...insForm, telefono: e.target.value })}
                 className="input-field"
