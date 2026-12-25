@@ -99,9 +99,32 @@ const MODULE_POLICIES: Record<ModuleKey, ModulePolicy> = {
   },
 };
 
+export function isStaffRole(role: Role | undefined): role is 'admin' | 'tesorero' | 'secretario' {
+  return role === 'admin' || role === 'tesorero' || role === 'secretario';
+}
+
 export function canAccessModule(role: Role | undefined, module: ModuleKey): boolean {
   if (!role) return false;
   return MODULE_POLICIES[module].read.includes(role);
+}
+
+export function canManageInscripciones(role: Role | undefined): boolean {
+  return role === 'admin' || role === 'secretario';
+}
+
+export function canViewJuntaEvents(role: Role | undefined): boolean {
+  return canAccessModule(role, 'calendario') && isStaffRole(role);
+}
+
+export function allowedDocumentVisibilities(role: Role | undefined): VisibilidadDocumento[] {
+  if (!role) return [];
+  const visibilities: VisibilidadDocumento[] = [
+    'socios',
+    'junta',
+    'tesoreria',
+    'secretaria',
+  ];
+  return visibilities.filter((v) => canViewDocument(role, v));
 }
 
 export function canWriteModule(role: Role | undefined, module: ModuleKey): boolean {

@@ -58,8 +58,9 @@ function renderPilarIcon(icono: PilarIcono) {
 }
 
 export function PublicHomePage() {
-  const { firebaseUser, profile, configured } = useAuth();
+  const { firebaseUser, profile, configured, canWrite } = useAuth();
   const isAuthenticated = Boolean(firebaseUser && profile?.activo);
+  const canInscribirse = !isAuthenticated || canWrite('inscripciones');
 
   const [eventos, setEventos] = useState<EventoCalendario[]>([]);
   const [actividades, setActividades] = useState<Actividad[]>([]);
@@ -104,7 +105,7 @@ export function PublicHomePage() {
 
   const handlePublicInscripcion = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inscripcionAct) return;
+    if (!inscripcionAct || !canInscribirse) return;
     setInsError(null);
     setInsSending(true);
     try {
@@ -702,6 +703,10 @@ export function PublicHomePage() {
                           ? 'Apuntarse en Área de Socios'
                           : 'Solo socios · Iniciar sesión'}
                       </Link>
+                    ) : !canInscribirse ? (
+                      <span className="block rounded-full border border-earth-300 bg-earth-50 px-4 py-2 text-center text-xs font-semibold text-earth-700">
+                        Inscripción no disponible para tu rol
+                      </span>
                     ) : (
                       <button
                         type="button"

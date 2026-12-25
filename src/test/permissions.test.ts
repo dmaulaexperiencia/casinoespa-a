@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  allowedDocumentVisibilities,
   canAccessModule,
   canDeleteInModule,
+  canManageInscripciones,
   canViewDocument,
+  canViewJuntaEvents,
   canWriteModule,
+  isStaffRole,
 } from '../lib/permissions';
 import type { ModuleKey, Role } from '../types/domain';
 
@@ -126,5 +130,52 @@ describe('Matriz de permisos por rol (RBAC)', () => {
     for (const c of cases) {
       expect(canViewDocument(c.role, c.vis)).toBe(c.expected);
     }
+  });
+
+  it('isStaffRole solo reconoce roles internos activos de la junta', () => {
+    expect(isStaffRole('admin')).toBe(true);
+    expect(isStaffRole('secretario')).toBe(true);
+    expect(isStaffRole('tesorero')).toBe(true);
+    expect(isStaffRole('socio')).toBe(false);
+    expect(isStaffRole(undefined)).toBe(false);
+  });
+
+  it('solo Admin/Secretaría pueden gestionar inscripciones; tesorería solo lee', () => {
+    expect(canManageInscripciones('admin')).toBe(true);
+    expect(canManageInscripciones('secretario')).toBe(true);
+    expect(canManageInscripciones('tesorero')).toBe(false);
+    expect(canManageInscripciones('socio')).toBe(false);
+    expect(canManageInscripciones(undefined)).toBe(false);
+    expect(canWriteModule('tesorero', 'inscripciones')).toBe(false);
+    expect(canDeleteInModule('tesorero', 'inscripciones')).toBe(false);
+  });
+
+  it('los eventos de Junta solo los ven Admin/Secretaría/Tesorería', () => {
+    expect(canViewJuntaEvents('admin')).toBe(true);
+    expect(canViewJuntaEvents('secretario')).toBe(true);
+    expect(canViewJuntaEvents('tesorero')).toBe(true);
+    expect(canViewJuntaEvents('socio')).toBe(false);
+    expect(canViewJuntaEvents(undefined)).toBe(false);
+  });
+
+  it('allowedDocumentVisibilities coincide con canViewDocument', () => {
+    expect(allowedDocumentVisibilities('admin')).toEqual([
+      'socios',
+      'junta',
+      'tesoreria',
+      'secretaria',
+    ]);
+    expect(allowedDocumentVisibilities('secretario')).toEqual([
+      'socios',
+      'junta',
+      'secretaria',
+    ]);
+    expect(allowedDocumentVisibilities('tesorero')).toEqual([
+      'socios',
+      'junta',
+      'tesoreria',
+    ]);
+    expect(allowedDocumentVisibilities('socio')).toEqual(['socios']);
+    expect(allowedDocumentVisibilities(undefined)).toEqual([]);
   });
 });

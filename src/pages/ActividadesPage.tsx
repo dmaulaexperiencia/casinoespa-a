@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, CalendarOff, Check, Edit3, Plus, Repeat, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { isStaffRole } from '../lib/permissions';
 import {
   createDocument,
   orderBy,
   removeDocument,
   subscribeCollection,
   updateDocument,
+  where,
 } from '../services/firestoreService';
 import { DIAS_SEMANA, getNextActiveOccurrence, getPeriodicidadLabel } from '../lib/recurrence';
 import type { Actividad, CategoriaDinamica, Inscripcion } from '../types/domain';
@@ -77,6 +79,8 @@ const DEFAULT_FORM: Omit<Actividad, 'id'> = {
 
 export function ActividadesPage() {
   const { profile, canWrite, canDelete, auditActor } = useAuth();
+  const canViewAllInscripciones = isStaffRole(profile?.role);
+  const canInscribirse = canWrite('inscripciones');
   const [actividades, setActividades] = useState<Actividad[]>([]);
   const [categorias, setCategorias] = useState<CategoriaDinamica[]>([]);
   const [inscripciones, setInscripciones] = useState<Inscripcion[]>([]);
@@ -86,19 +90,36 @@ export function ActividadesPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    const u1 = subscribeCollection<Actividad>('actividades', setActividades, undefined, [
-      orderBy('fechaInicio', 'desc'),
-    ]);
+    const uid = profile?.uid;
+    if (!uid) return;
+    const activityConstraints = canViewAllInscripciones
+      ? [orderBy('fechaInicio', 'desc')]
+      : [where('estado', '==', 'publicada'), orderBy('fechaInicio', 'desc')];
+    const inscriptionConstraints = canViewAllInscripciones
+      ? []
+      : [where('socioUid', '==', uid)];
+
+    const u1 = subscribeCollection<Actividad>(
+      'actividades',
+      setActividades,
+      undefined,
+      activityConstraints
+    );
     const u2 = subscribeCollection<CategoriaDinamica>('categorias', (cats) =>
       setCategorias(cats.filter((c) => c.ambito === 'actividades' && c.activa))
     );
-    const u3 = subscribeCollection<Inscripcion>('inscripciones', setInscripciones);
+    const u3 = subscribeCollection<Inscripcion>(
+      'inscripciones',
+      setInscripciones,
+      undefined,
+      inscriptionConstraints
+    );
     return () => {
       u1();
       u2();
       u3();
     };
-  }, []);
+  }, [profile?.uid, canViewAllInscripciones]);
 
   const openCreate = () => {
     setEditingId(null);
@@ -161,11 +182,12 @@ export function ActividadesPage() {
   };
 
   const handleInscribirse = async (act: Actividad) => {
-    if (!profile || !auditActor) return;
-    const confirmadas = inscripciones.filter(
-      (i) => i.actividadId === act.id && i.estado === 'confirmada'
-    ).length;
-    const estado = confirmadas >= act.aforoMaximo ? 'lista_espera' : 'confirmada';
+    if (!profile || !auditActor || !canInscribirse) return;
+    const confirmadas = canViewAllInscripciones
+      ? inscripciones.filter((i) => i.actividadId === act.id && i.estado === 'confirmada').length
+      : 0;
+    const estado =
+      canViewAllInscripciones && confirmadas >= act.aforoMaximo ? 'lista_espera' : 'confirmada';
 
     await createDocument(
       'inscripciones',
@@ -313,7 +335,9 @@ export function ActividadesPage() {
                       </p>
                       <p>Lugar: {act.ubicacion}</p>
                       <p>
-                        Plazas: {ocupadas} / {act.aforoMaximo}
+                        {canViewAllInscripciones
+                          ? `Plazas: ${ocupadas} / ${act.aforoMaximo}`
+                          : `Aforo: ${act.aforoMaximo} plazas`}
                       </p>
                     </div>
 
@@ -357,7 +381,9 @@ export function ActividadesPage() {
 
                 <div className="flex items-center justify-between border-t border-earth-200 px-5 py-3">
                   {act.estado === 'publicada' ? (
-                    yaInscrito ? (
+                    !canInscribirse ? (
+                      <span className="text-xs text-earth-600">Solo lectura</span>
+                    ) : yaInscrito ? (
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-forest-700">
                         <Check className="h-4 w-4" />
                         Inscrito

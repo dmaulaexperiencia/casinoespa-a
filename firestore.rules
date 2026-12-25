@@ -20,15 +20,16 @@ service cloud.firestore {
     }
 
     function isActiveUser() {
-      return userExists() && (userData().activo == true || userData().active == true);
+      return userExists() && (userData().get('activo', false) == true || userData().get('active', false) == true);
     }
 
     function hasRole(role) {
-      return isActiveUser() && (userData().role == role || userData().roleId == role);
+      return isActiveUser() && (userData().get('role', '') == role || userData().get('roleId', '') == role);
     }
 
     function hasAnyRole(roles) {
-      return isActiveUser() && (userData().role in roles || userData().roleId in roles);
+      return isActiveUser()
+        && (userData().get('role', '') in roles || userData().get('roleId', '') in roles);
     }
 
     function isAdmin() {
@@ -39,8 +40,37 @@ service cloud.firestore {
       return role in ['admin', 'tesorero', 'secretario', 'socio'];
     }
 
+    function isValidModule(modulo) {
+      return modulo in [
+        'dashboard', 'socios', 'solicitudes', 'usuarios', 'categorias', 'calendario',
+        'actividades', 'inscripciones', 'contabilidad', 'ingresos', 'gastos',
+        'subvenciones', 'presupuestos', 'documentacion', 'informes', 'auditoria',
+        'galeria', 'web_contenido'
+      ];
+    }
+
+    function isValidAuditAction(accion) {
+      return accion in ['crear', 'editar', 'eliminar', 'aprobar', 'rechazar', 'exportar', 'acceso'];
+    }
+
     function isPositiveNumber(val) {
       return (val is int || val is float) && val >= 0;
+    }
+
+    function isStringBetween(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringUpTo(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function hasOnlyKeys(data, keys) {
+      return data.keys().hasOnly(keys);
+    }
+
+    function hasAnyKey(data, keys) {
+      return data.keys().hasAny(keys);
     }
 
     // 1. Usuarios y Roles
@@ -52,19 +82,39 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.resource.data.uid == uid
         && request.resource.data.role == 'socio'
-        && request.resource.data.activo == false;
+        && request.resource.data.activo == false
+        && hasOnlyKeys(request.resource.data, [
+          'uid', 'email', 'displayName', 'telefono', 'role', 'activo', 'createdAt'
+        ])
+        && isStringBetween(request.resource.data.email, 5, 254)
+        && isStringBetween(request.resource.data.displayName, 1, 120)
+        && isStringUpTo(request.resource.data.createdAt, 40)
+        && (!hasAnyKey(request.resource.data, ['telefono']) || isStringUpTo(request.resource.data.telefono, 30));
 
-      // Un usuario solo puede actualizar su nombre/teléfono; nunca su rol ni estado activo
+      // El admin puede gestionar roles/estado. Un usuario solo puede editar su nombre/teléfono:
+      // nunca su rol, estado activo, uid, email, socioId ni campos heredados (roleId/active).
       allow update: if isSignedIn() && (
-        isAdmin()
+        (
+          isAdmin()
+          && hasOnlyKeys(request.resource.data, [
+            'uid', 'email', 'displayName', 'telefono', 'role', 'roleId',
+            'activo', 'active', 'socioId', 'memberId', 'createdAt', 'updatedAt'
+          ])
+          && isValidRole(request.resource.data.role)
+        )
         || (
           request.auth.uid == uid
           && request.resource.data.role == resource.data.role
           && request.resource.data.activo == resource.data.activo
           && request.resource.data.uid == resource.data.uid
-          && request.resource.data.socioId == resource.data.socioId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'displayName', 'telefono', 'updatedAt'
+          ])
+          && isStringBetween(request.resource.data.displayName, 1, 120)
+          && (!hasAnyKey(request.resource.data, ['telefono']) || isStringUpTo(request.resource.data.telefono, 30))
+          && (!hasAnyKey(request.resource.data, ['updatedAt']) || isStringUpTo(request.resource.data.updatedAt, 40))
         )
-      ) && isValidRole(request.resource.data.role);
+      );
 
       allow delete: if isAdmin() && request.auth.uid != uid;
     }
@@ -75,36 +125,88 @@ service cloud.firestore {
         || (isActiveUser() && resource.data.uid == request.auth.uid);
 
       allow create, update: if hasAnyRole(['admin', 'secretario'])
-        && request.resource.data.nombre is string
-        && request.resource.data.apellidos is string
-        && request.resource.data.email is string;
+        && hasOnlyKeys(request.resource.data, [
+          'numeroSocio', 'uid', 'nombre', 'apellidos', 'dni', 'email', 'telefono',
+          'direccion', 'categoriaId', 'cuotaMensual', 'estado', 'fechaAlta', 'iban', 'notas'
+        ])
+        && isStringBetween(request.resource.data.nombre, 1, 120)
+        && isStringBetween(request.resource.data.apellidos, 1, 120)
+        && isStringBetween(request.resource.data.email, 5, 254)
+        && (!hasAnyKey(request.resource.data, ['numeroSocio'])
+          || request.resource.data.numeroSocio == null
+          || isStringBetween(request.resource.data.numeroSocio, 1, 30))
+        && (!hasAnyKey(request.resource.data, ['dni'])
+          || request.resource.data.dni == null
+          || isStringBetween(request.resource.data.dni, 5, 20))
+        && (!hasAnyKey(request.resource.data, ['telefono'])
+          || request.resource.data.telefono == null
+          || isStringUpTo(request.resource.data.telefono, 30))
+        && (!hasAnyKey(request.resource.data, ['direccion'])
+          || request.resource.data.direccion == null
+          || isStringUpTo(request.resource.data.direccion, 200))
+        && (!hasAnyKey(request.resource.data, ['categoriaId'])
+          || request.resource.data.categoriaId == null
+          || isStringUpTo(request.resource.data.categoriaId, 128))
+        && (!hasAnyKey(request.resource.data, ['cuotaMensual'])
+          || isPositiveNumber(request.resource.data.cuotaMensual))
+        && (!hasAnyKey(request.resource.data, ['estado'])
+          || request.resource.data.estado in ['activo', 'inactivo', 'baja'])
+        && (!hasAnyKey(request.resource.data, ['fechaAlta'])
+          || request.resource.data.fechaAlta == null
+          || isStringUpTo(request.resource.data.fechaAlta, 40))
+        && (!hasAnyKey(request.resource.data, ['iban'])
+          || request.resource.data.iban == null
+          || isStringUpTo(request.resource.data.iban, 40))
+        && (!hasAnyKey(request.resource.data, ['notas'])
+          || request.resource.data.notas == null
+          || isStringUpTo(request.resource.data.notas, 1000))
+        && (!hasAnyKey(request.resource.data, ['uid'])
+          || request.resource.data.uid == null
+          || isStringUpTo(request.resource.data.uid, 128));
 
       allow delete: if isAdmin();
     }
 
-    // 3. Solicitudes de alta (públicas en creación con validación estricta; lectura solo Secretaría/Admin o propio solicitante)
+    // 3. Solicitudes de alta (creación pública validada; lectura solo Secretaría/Admin o propio solicitante)
     match /solicitudes/{solicitudId} {
       allow read: if hasAnyRole(['admin', 'secretario'])
         || (isSignedIn() && resource.data.solicitanteUid == request.auth.uid);
 
-      allow create: if request.resource.data.estado == 'pendiente'
+      allow create: if hasOnlyKeys(request.resource.data, [
+          'solicitanteUid', 'nombre', 'apellidos', 'dni', 'email', 'telefono',
+          'direccion', 'categoriaId', 'motivo', 'estado', 'fechaSolicitud'
+        ])
+        && request.resource.data.estado == 'pendiente'
         && (
           (isSignedIn() && request.resource.data.solicitanteUid == request.auth.uid)
           || (!isSignedIn() && request.resource.data.solicitanteUid == 'publico')
         )
-        && request.resource.data.nombre is string
-        && request.resource.data.nombre.size() > 1
-        && request.resource.data.apellidos is string
-        && request.resource.data.apellidos.size() > 1
-        && request.resource.data.dni is string
-        && request.resource.data.dni.size() >= 5
-        && request.resource.data.email is string
-        && request.resource.data.email.size() >= 5
-        && request.resource.data.telefono is string
-        && request.resource.data.direccion is string;
+        && isStringBetween(request.resource.data.nombre, 2, 80)
+        && isStringBetween(request.resource.data.apellidos, 2, 120)
+        && isStringBetween(request.resource.data.dni, 5, 20)
+        && isStringBetween(request.resource.data.email, 5, 254)
+        && isStringBetween(request.resource.data.telefono, 5, 30)
+        && isStringBetween(request.resource.data.direccion, 5, 200)
+        && isStringUpTo(request.resource.data.categoriaId, 128)
+        && isStringUpTo(request.resource.data.motivo, 1000)
+        && isStringUpTo(request.resource.data.fechaSolicitud, 40);
 
       allow update: if hasAnyRole(['admin', 'secretario'])
-        && request.resource.data.estado in ['pendiente', 'aprobada', 'rechazada'];
+        && hasOnlyKeys(request.resource.data, [
+          'solicitanteUid', 'nombre', 'apellidos', 'dni', 'email', 'telefono',
+          'direccion', 'categoriaId', 'motivo', 'estado', 'fechaSolicitud',
+          'revisadoPorUid', 'fechaRevision', 'observacionesRevision'
+        ])
+        && request.resource.data.estado in ['pendiente', 'aprobada', 'rechazada']
+        && (!hasAnyKey(request.resource.data, ['observacionesRevision'])
+          || request.resource.data.observacionesRevision == null
+          || isStringUpTo(request.resource.data.observacionesRevision, 1000))
+        && (!hasAnyKey(request.resource.data, ['revisadoPorUid'])
+          || request.resource.data.revisadoPorUid == null
+          || isStringUpTo(request.resource.data.revisadoPorUid, 128))
+        && (!hasAnyKey(request.resource.data, ['fechaRevision'])
+          || request.resource.data.fechaRevision == null
+          || isStringUpTo(request.resource.data.fechaRevision, 40));
 
       allow delete: if isAdmin();
     }
@@ -115,10 +217,24 @@ service cloud.firestore {
       allow create, update, delete: if hasAnyRole(['admin', 'secretario', 'tesorero']);
     }
 
-    // 5. Calendario (eventos públicos/socios visibles en la web principal; eventos de junta privados)
+    // 5. Calendario (eventos 'socios' visibles en la web principal; 'junta' solo Junta/Secretaría/Tesorería)
     match /calendario/{eventoId} {
-      allow read: if resource.data.visibilidad == 'socios' || isActiveUser();
-      allow create, update, delete: if hasAnyRole(['admin', 'secretario']);
+      allow read: if resource.data.visibilidad == 'socios'
+        || hasAnyRole(['admin', 'secretario', 'tesorero']);
+      allow create, update: if hasAnyRole(['admin', 'secretario'])
+        && hasOnlyKeys(request.resource.data, [
+          'titulo', 'descripcion', 'fechaInicio', 'fechaFin', 'ubicacion',
+          'tipo', 'actividadId', 'visibilidad'
+        ])
+        && isStringBetween(request.resource.data.titulo, 1, 160)
+        && isStringUpTo(request.resource.data.descripcion, 2000)
+        && isStringUpTo(request.resource.data.fechaInicio, 40)
+        && isStringUpTo(request.resource.data.fechaFin, 40)
+        && isStringUpTo(request.resource.data.ubicacion, 200)
+        && request.resource.data.tipo in ['institucional', 'social', 'cultural', 'junta']
+        && request.resource.data.visibilidad in ['socios', 'junta']
+        && (!hasAnyKey(request.resource.data, ['actividadId']) || isStringUpTo(request.resource.data.actividadId, 128));
+      allow delete: if hasAnyRole(['admin', 'secretario']);
     }
 
     // 6. Actividades (todas las publicadas son visibles en la web principal; borradores/cerradas solo internos)
@@ -135,28 +251,58 @@ service cloud.firestore {
       allow read: if hasAnyRole(['admin', 'secretario', 'tesorero'])
         || (isActiveUser() && resource.data.socioUid == request.auth.uid);
 
-      allow create: if (isActiveUser()
-          && (
-            hasAnyRole(['admin', 'secretario'])
-            || (
-              request.resource.data.socioUid == request.auth.uid
-              && request.resource.data.estado in ['confirmada', 'lista_espera']
-            )
-          ))
-        || (!isSignedIn()
-          && request.resource.data.socioUid == 'publico'
-          && request.resource.data.estado in ['confirmada', 'lista_espera']
-          && request.resource.data.socioNombre is string
-          && request.resource.data.socioNombre.size() > 1
-          && get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.estado == 'publicada'
-          && get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.accesoInscripcion == 'todos');
+      allow create: if hasOnlyKeys(request.resource.data, [
+          'actividadId', 'actividadTitulo', 'socioId', 'socioUid', 'socioNombre',
+          'contactoEmail', 'contactoTelefono', 'estado', 'pagado', 'importe', 'fechaInscripcion'
+        ])
+        && isStringBetween(request.resource.data.actividadId, 1, 128)
+        && isStringBetween(request.resource.data.actividadTitulo, 1, 200)
+        && isStringBetween(request.resource.data.socioNombre, 1, 200)
+        && request.resource.data.estado in ['confirmada', 'lista_espera']
+        && request.resource.data.pagado is bool
+        && isPositiveNumber(request.resource.data.importe)
+        && isStringUpTo(request.resource.data.fechaInscripcion, 40)
+        && (!hasAnyKey(request.resource.data, ['socioId'])
+          || request.resource.data.socioId == null
+          || isStringUpTo(request.resource.data.socioId, 128))
+        && (!hasAnyKey(request.resource.data, ['contactoEmail'])
+          || request.resource.data.contactoEmail == null
+          || isStringUpTo(request.resource.data.contactoEmail, 254))
+        && (!hasAnyKey(request.resource.data, ['contactoTelefono'])
+          || request.resource.data.contactoTelefono == null
+          || isStringUpTo(request.resource.data.contactoTelefono, 30))
+        && (
+          hasAnyRole(['admin', 'secretario'])
+          || (
+            hasRole('socio')
+            && request.resource.data.socioUid == request.auth.uid
+            && get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.estado == 'publicada'
+          )
+          || (
+            !isSignedIn()
+            && request.resource.data.socioUid == 'publico'
+            && isStringBetween(request.resource.data.contactoEmail, 5, 254)
+            && isStringBetween(request.resource.data.contactoTelefono, 5, 30)
+            && get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.estado == 'publicada'
+            && get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.accesoInscripcion == 'todos'
+          )
+        );
 
-      allow update: if hasAnyRole(['admin', 'secretario'])
+      allow update: if (
+          hasAnyRole(['admin', 'secretario'])
+          && hasOnlyKeys(request.resource.data, [
+            'actividadId', 'actividadTitulo', 'socioId', 'socioUid', 'socioNombre',
+            'contactoEmail', 'contactoTelefono', 'estado', 'pagado', 'importe', 'fechaInscripcion'
+          ])
+          && request.resource.data.estado in ['confirmada', 'lista_espera', 'cancelada']
+          && request.resource.data.pagado is bool
+          && isPositiveNumber(request.resource.data.importe)
+        )
         || (
-          isActiveUser()
+          hasRole('socio')
           && resource.data.socioUid == request.auth.uid
-          && request.resource.data.socioUid == resource.data.socioUid
           && request.resource.data.estado == 'cancelada'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado'])
         );
 
       allow delete: if hasAnyRole(['admin', 'secretario']);
@@ -212,8 +358,41 @@ service cloud.firestore {
         || (resource.data.visibilidad == 'secretaria' && hasRole('secretario'))
       );
 
-      allow create, update: if hasAnyRole(['admin', 'secretario', 'tesorero'])
-        && request.resource.data.visibilidad in ['socios', 'junta', 'tesoreria', 'secretaria'];
+      allow create: if hasAnyRole(['admin', 'secretario', 'tesorero'])
+        && request.resource.data.subidoPorUid == request.auth.uid
+        && hasOnlyKeys(request.resource.data, [
+          'titulo', 'descripcion', 'categoriaId', 'visibilidad', 'archivoUrl',
+          'archivoNombre', 'storagePath', 'fechaSubida', 'subidoPorUid', 'subidoPorNombre'
+        ])
+        && isStringBetween(request.resource.data.titulo, 1, 200)
+        && isStringUpTo(request.resource.data.descripcion, 2000)
+        && isStringUpTo(request.resource.data.categoriaId, 128)
+        && request.resource.data.visibilidad in ['socios', 'junta', 'tesoreria', 'secretaria']
+        && isStringBetween(request.resource.data.archivoUrl, 1, 1000000)
+        && isStringUpTo(request.resource.data.archivoNombre, 300)
+        && isStringUpTo(request.resource.data.fechaSubida, 40)
+        && isStringUpTo(request.resource.data.subidoPorNombre, 200)
+        && (!hasAnyKey(request.resource.data, ['storagePath'])
+          || request.resource.data.storagePath == null
+          || isStringUpTo(request.resource.data.storagePath, 500));
+
+      allow update: if hasAnyRole(['admin', 'secretario', 'tesorero'])
+        && request.resource.data.subidoPorUid == resource.data.subidoPorUid
+        && hasOnlyKeys(request.resource.data, [
+          'titulo', 'descripcion', 'categoriaId', 'visibilidad', 'archivoUrl',
+          'archivoNombre', 'storagePath', 'fechaSubida', 'subidoPorUid', 'subidoPorNombre'
+        ])
+        && isStringBetween(request.resource.data.titulo, 1, 200)
+        && isStringUpTo(request.resource.data.descripcion, 2000)
+        && isStringUpTo(request.resource.data.categoriaId, 128)
+        && request.resource.data.visibilidad in ['socios', 'junta', 'tesoreria', 'secretaria']
+        && isStringBetween(request.resource.data.archivoUrl, 1, 1000000)
+        && isStringUpTo(request.resource.data.archivoNombre, 300)
+        && isStringUpTo(request.resource.data.fechaSubida, 40)
+        && isStringUpTo(request.resource.data.subidoPorNombre, 200)
+        && (!hasAnyKey(request.resource.data, ['storagePath'])
+          || request.resource.data.storagePath == null
+          || isStringUpTo(request.resource.data.storagePath, 500));
 
       allow delete: if hasAnyRole(['admin', 'secretario']);
     }
@@ -230,16 +409,57 @@ service cloud.firestore {
     match /auditoria/{logId} {
       allow read: if hasAnyRole(['admin', 'tesorero', 'secretario']);
       allow create: if isActiveUser()
+        && request.resource.data.keys().hasAll([
+          'fecha', 'actorUid', 'actorEmail', 'actorRole', 'modulo', 'accion', 'entidadId', 'detalle'
+        ])
+        && hasOnlyKeys(request.resource.data, [
+          'fecha', 'actorUid', 'actorEmail', 'actorRole', 'modulo', 'accion', 'entidadId', 'detalle'
+        ])
         && request.resource.data.actorUid == request.auth.uid
-        && request.resource.data.accion is string
-        && request.resource.data.modulo is string;
+        && request.resource.data.actorRole in ['admin', 'tesorero', 'secretario', 'socio']
+        && hasRole(request.resource.data.actorRole)
+        && isStringUpTo(request.resource.data.actorEmail, 254)
+        && isValidModule(request.resource.data.modulo)
+        && isValidAuditAction(request.resource.data.accion)
+        && isStringUpTo(request.resource.data.fecha, 40)
+        && isStringBetween(request.resource.data.detalle, 1, 500)
+        && (request.resource.data.entidadId == null || isStringUpTo(request.resource.data.entidadId, 128));
       allow update, delete: if false;
     }
 
     // 16. Galería de fotos pública (gestionada desde Admin/Secretaría)
     match /galeria/{fotoId} {
       allow read: if resource.data.publica == true || isActiveUser();
-      allow create, update, delete: if hasAnyRole(['admin', 'secretario']);
+
+      allow create: if hasAnyRole(['admin', 'secretario'])
+        && request.resource.data.subidoPorUid == request.auth.uid
+        && hasOnlyKeys(request.resource.data, [
+          'titulo', 'descripcion', 'categoria', 'imagenUrl', 'publica',
+          'fechaSubida', 'subidoPorUid', 'subidoPorNombre'
+        ])
+        && isStringBetween(request.resource.data.titulo, 1, 200)
+        && isStringUpTo(request.resource.data.descripcion, 1000)
+        && isStringUpTo(request.resource.data.categoria, 80)
+        && isStringBetween(request.resource.data.imagenUrl, 1, 1000000)
+        && request.resource.data.publica is bool
+        && isStringUpTo(request.resource.data.fechaSubida, 40)
+        && isStringUpTo(request.resource.data.subidoPorNombre, 200);
+
+      allow update: if hasAnyRole(['admin', 'secretario'])
+        && request.resource.data.subidoPorUid == resource.data.subidoPorUid
+        && hasOnlyKeys(request.resource.data, [
+          'titulo', 'descripcion', 'categoria', 'imagenUrl', 'publica',
+          'fechaSubida', 'subidoPorUid', 'subidoPorNombre'
+        ])
+        && isStringBetween(request.resource.data.titulo, 1, 200)
+        && isStringUpTo(request.resource.data.descripcion, 1000)
+        && isStringUpTo(request.resource.data.categoria, 80)
+        && isStringBetween(request.resource.data.imagenUrl, 1, 1000000)
+        && request.resource.data.publica is bool
+        && isStringUpTo(request.resource.data.fechaSubida, 40)
+        && isStringUpTo(request.resource.data.subidoPorNombre, 200);
+
+      allow delete: if hasAnyRole(['admin', 'secretario']);
     }
 
     // 17. Contenido editorial de la web pública (Nuestra Casa e Historia)

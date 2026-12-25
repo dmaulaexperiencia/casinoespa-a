@@ -231,6 +231,8 @@ export function SolicitudesPage() {
             <label className="label-field">Nombre</label>
             <input
               required
+              minLength={2}
+              maxLength={80}
               value={form.nombre}
               onChange={(e) => setForm({ ...form, nombre: e.target.value })}
               className="input-field"
@@ -240,6 +242,8 @@ export function SolicitudesPage() {
             <label className="label-field">Apellidos</label>
             <input
               required
+              minLength={2}
+              maxLength={120}
               value={form.apellidos}
               onChange={(e) => setForm({ ...form, apellidos: e.target.value })}
               className="input-field"
@@ -249,6 +253,8 @@ export function SolicitudesPage() {
             <label className="label-field">DNI / NIE</label>
             <input
               required
+              minLength={5}
+              maxLength={20}
               value={form.dni}
               onChange={(e) => setForm({ ...form, dni: e.target.value })}
               className="input-field"
@@ -268,6 +274,8 @@ export function SolicitudesPage() {
             <label className="label-field">Teléfono</label>
             <input
               required
+              minLength={5}
+              maxLength={30}
               value={form.telefono}
               onChange={(e) => setForm({ ...form, telefono: e.target.value })}
               className="input-field"
@@ -292,6 +300,8 @@ export function SolicitudesPage() {
             <label className="label-field">Dirección</label>
             <input
               required
+              minLength={5}
+              maxLength={200}
               value={form.direccion}
               onChange={(e) => setForm({ ...form, direccion: e.target.value })}
               className="input-field"
@@ -301,6 +311,7 @@ export function SolicitudesPage() {
             <label className="label-field">Observaciones / Presentación</label>
             <textarea
               rows={3}
+              maxLength={1000}
               value={form.motivo}
               onChange={(e) => setForm({ ...form, motivo: e.target.value })}
               className="input-field"

@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, FileText, Link2, Plus, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { canViewDocument } from '../lib/permissions';
+import { allowedDocumentVisibilities, canViewDocument } from '../lib/permissions';
 import {
   createDocument,
   orderBy,
   removeDocument,
   subscribeCollection,
+  where,
 } from '../services/firestoreService';
 import type { CategoriaDinamica, Documento, VisibilidadDocumento } from '../types/domain';
 import { EmptyState, formatDate, Modal, PageHeader } from '../components/ui';
@@ -38,8 +39,18 @@ export function DocumentacionPage() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const allowedVisibilities = useMemo(
+    () => allowedDocumentVisibilities(profile?.role),
+    [profile?.role]
+  );
+
   useEffect(() => {
+    if (allowedVisibilities.length === 0) {
+      setDocs([]);
+      return;
+    }
     const u1 = subscribeCollection<Documento>('documentacion', setDocs, undefined, [
+      where('visibilidad', 'in', allowedVisibilities),
       orderBy('fechaSubida', 'desc'),
     ]);
     const u2 = subscribeCollection<CategoriaDinamica>('categorias', (cats) =>
@@ -49,7 +60,7 @@ export function DocumentacionPage() {
       u1();
       u2();
     };
-  }, []);
+  }, [allowedVisibilities]);
 
   const visibleDocs = useMemo(
     () => docs.filter((d) => canViewDocument(profile?.role, d.visibilidad)),
@@ -123,7 +134,7 @@ export function DocumentacionPage() {
   };
 
   const handleDelete = async (d: Documento) => {
-    if (!auditActor || !window.confirm(`¿Eliminar el documento "${d.titulo}"?`)) return;
+    if (!auditActor || !canDelete('documentacion') || !window.confirm(`¿Eliminar el documento "${d.titulo}"?`)) return;
     await removeDocument('documentacion', d.id, {
       actor: auditActor,
       modulo: 'documentacion',
