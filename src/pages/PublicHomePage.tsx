@@ -298,38 +298,38 @@ export function PublicHomePage() {
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-45"
+          className="pointer-events-none absolute inset-0 opacity-70"
           style={{
             backgroundImage: "url('/images/salon-billar.jpg')",
             backgroundSize: 'cover',
             backgroundPosition: 'center 42%',
-            transform: `translate3d(0, ${Math.min(scrollY * 0.28, 110)}px, 0) scale(1.1)`,
+            transform: `translate3d(0, ${Math.min(scrollY * 0.22, 80)}px, 0) scale(1.08)`,
             willChange: 'transform',
           }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-forest-950/92 via-forest-950/75 to-earth-950/60"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-forest-950/80 via-forest-950/45 to-earth-950/30"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-forest-950/80 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-forest-950/70 to-transparent"
         />
-        <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:items-center lg:px-8 lg:py-28">
+        <div className="relative mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:items-center lg:px-8 lg:py-16">
           <div className="lg:col-span-7">
-            <p className="animate-gentle-float tag-float inline-flex items-center gap-2 rounded-full border border-earth-300/40 bg-forest-950/50 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-earth-200 backdrop-blur-sm">
+            <p className="animate-gentle-float tag-float inline-flex items-center gap-2 rounded-full border border-earth-300/40 bg-forest-950/60 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-earth-200 backdrop-blur-sm">
               <Sparkles className="h-3.5 w-3.5 text-earth-300" />
               Tradición, Cultura y Encuentro
             </p>
-            <h1 className="mt-5 font-display text-5xl font-semibold leading-[1.06] text-earth-50 drop-shadow-sm sm:text-6xl">
+            <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.06] text-earth-50 drop-shadow-sm sm:text-5xl">
               Un espacio histórico para la vida social y cultural de nuestra ciudad.
             </h1>
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-earth-100/90 sm:text-lg">
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-earth-50/95">
               En <strong>CasinoEspaña</strong> reunimos a socios, familias y amantes de las artes
               en torno a conferencias, tertulias, conciertos, torneos y celebraciones en un entorno
               sereno y distinguido.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-wrap gap-3">
               <a
                 href="#eventos"
                 className="inline-flex items-center gap-2 rounded-xl bg-earth-400 px-5 py-3 text-sm font-semibold text-forest-950 shadow-sm transition hover:bg-earth-300"
