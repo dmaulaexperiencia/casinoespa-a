@@ -60,6 +60,36 @@ export function PublicHomePage() {
   const [activeHistoriaIdx, setActiveHistoriaIdx] = useState(0);
   const [selectedFoto, setSelectedFoto] = useState<FotoGaleria | null>(null);
   const [inscripcionAct, setInscripcionAct] = useState<Actividad | null>(null);
+  const [scrollY, setScrollY] = useState(0);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setScrollY(window.scrollY || 0);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const elements = document.querySelectorAll('.reveal-on-scroll');
+    if (!('IntersectionObserver' in window)) {
+      elements.forEach((el) => el.classList.add('is-visible'));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12 }
+    );
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [eventos.length, actividades.length, fotos.length, webContenido]);
   const [insForm, setInsForm] = useState({ nombre: '', email: '', telefono: '' });
   const [insSending, setInsSending] = useState(false);
   const [insOk, setInsOk] = useState(false);
@@ -261,14 +291,29 @@ export function PublicHomePage() {
         </div>
       </header>
 
-      {/* Hero elegante */}
+      {/* Hero elegante con efecto parallax */}
       <section
         id="inicio"
         className="relative overflow-hidden bg-gradient-to-br from-forest-950 via-forest-900 to-earth-950 text-earth-50"
       >
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:items-center lg:px-8 lg:py-28">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-20"
+          style={{
+            backgroundImage: "url('/images/interior-casino.jpg')",
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            transform: `translate3d(0, ${Math.min(scrollY * 0.22, 90)}px, 0) scale(1.08)`,
+            willChange: 'transform',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-forest-950/90 via-forest-900/85 to-earth-950/90"
+        />
+        <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:items-center lg:px-8 lg:py-28">
           <div className="lg:col-span-7">
-            <p className="inline-flex items-center gap-2 rounded-full border border-earth-400/30 bg-earth-500/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-earth-200">
+            <p className="animate-gentle-float tag-float inline-flex items-center gap-2 rounded-full border border-earth-400/30 bg-earth-500/15 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-earth-200">
               <Sparkles className="h-3.5 w-3.5" />
               Tradición, Cultura y Encuentro
             </p>
@@ -298,8 +343,13 @@ export function PublicHomePage() {
             </div>
           </div>
 
-          <div className="lg:col-span-5">
-            <div className="overflow-hidden rounded-3xl border-2 border-earth-400/40 bg-forest-900/75 shadow-2xl">
+          <div
+            className="lg:col-span-5"
+            style={{
+              transform: `translate3d(0, ${Math.min(scrollY * -0.06, 0)}px, 0)`,
+            }}
+          >
+            <div className="overflow-hidden rounded-3xl border-2 border-earth-400/40 bg-forest-900/75 shadow-2xl transition duration-500 hover:border-earth-300/60">
               <div className="relative aspect-[4/3] w-full overflow-hidden">
                 <img
                   src="/images/interior-casino.jpg"
@@ -365,9 +415,13 @@ export function PublicHomePage() {
 
         <div className="grid gap-6 md:grid-cols-3">
           {webContenido.pilares.map((pilar, idx) => (
-            <div key={pilar.id} className="card-elegant p-6">
+            <div
+              key={pilar.id}
+              className="card-elegant card-hover-lift reveal-on-scroll p-6"
+              style={{ transitionDelay: `${idx * 70}ms` }}
+            >
               <div
-                className={`mb-4 inline-flex rounded-xl p-3 ${
+                className={`tag-float mb-4 inline-flex rounded-xl p-3 ${
                   idx % 2 === 0
                     ? 'bg-forest-100 text-forest-800'
                     : 'bg-earth-100 text-earth-800'
@@ -415,7 +469,7 @@ export function PublicHomePage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveHistoriaIdx(idx)}
-                  className={`rounded-xl px-4 py-2.5 text-xs font-semibold transition sm:text-sm ${
+                  className={`tag-float rounded-xl px-4 py-2.5 text-xs font-semibold transition sm:text-sm ${
                     active
                       ? 'bg-forest-900 text-earth-50 shadow-sm ring-1 ring-earth-400/30'
                       : 'border border-earth-300 bg-white text-forest-900 hover:bg-earth-100'
@@ -541,21 +595,21 @@ export function PublicHomePage() {
               {actividades.map((act) => {
                 const soloSocios = act.accesoInscripcion === 'socios';
                 return (
-                  <article key={`act-${act.id}`} className="card-elegant flex flex-col justify-between overflow-hidden">
+                  <article key={`act-${act.id}`} className="card-elegant card-hover-lift reveal-on-scroll flex flex-col justify-between overflow-hidden">
                     <div>
                       {act.imagenUrl && (
                         <div className="aspect-[16/9] w-full overflow-hidden bg-earth-100">
                           <img
                             src={act.imagenUrl}
                             alt={act.titulo}
-                            className="h-full w-full object-cover"
+                            className="h-full w-full object-cover transition duration-500 hover:scale-105"
                           />
                         </div>
                       )}
                       <div className="p-6">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            className={`tag-float rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                               soloSocios
                                 ? 'bg-forest-900 text-earth-100'
                                 : 'bg-forest-100 text-forest-800'
@@ -613,7 +667,7 @@ export function PublicHomePage() {
                 );
               })}
               {eventos.map((ev) => (
-                <article key={`ev-${ev.id}`} className="card-elegant flex flex-col justify-between p-6">
+                <article key={`ev-${ev.id}`} className="card-elegant card-hover-lift reveal-on-scroll flex flex-col justify-between p-6">
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <StatusBadge status={ev.tipo} />
@@ -668,7 +722,7 @@ export function PublicHomePage() {
                 key={f.id}
                 type="button"
                 onClick={() => setSelectedFoto(f)}
-                className="card-elegant group overflow-hidden text-left transition hover:shadow-md"
+                className="card-elegant card-hover-lift reveal-on-scroll group overflow-hidden text-left"
               >
                 <div className="aspect-[4/3] w-full overflow-hidden bg-earth-100">
                   <img
