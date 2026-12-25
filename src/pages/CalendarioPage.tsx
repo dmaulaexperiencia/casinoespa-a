@@ -1,20 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar as CalendarIcon, MapPin, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { canViewJuntaEvents } from '../lib/permissions';
 import {
   createDocument,
   orderBy,
   removeDocument,
   subscribeCollection,
+  where,
 } from '../services/firestoreService';
 import type { EventoCalendario } from '../types/domain';
-import { EmptyState, formatDate, Modal, PageHeader, StatusBadge } from '../components/ui';
+import { EmptyState, formatDateTime, isUpcomingOrOngoing, Modal, PageHeader, StatusBadge } from '../components/ui';
 
 export function CalendarioPage() {
   const { profile, canWrite, canDelete, auditActor } = useAuth();
-  const isStaff = profile?.role === 'admin' || profile?.role === 'secretario';
+  const canSeeJunta = canViewJuntaEvents(profile?.role);
 
   const [eventos, setEventos] = useState<EventoCalendario[]>([]);
+  const [mostrarPasados, setMostrarPasados] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState<Omit<EventoCalendario, 'id'>>({
     titulo: '',
@@ -27,15 +30,19 @@ export function CalendarioPage() {
   });
 
   useEffect(() => {
-    return subscribeCollection<EventoCalendario>('calendario', setEventos, undefined, [
-      orderBy('fechaInicio', 'asc'),
-    ]);
-  }, []);
+    const constraints = canSeeJunta
+      ? [orderBy('fechaInicio', 'asc')]
+      : [where('visibilidad', '==', 'socios'), orderBy('fechaInicio', 'asc')];
+    return subscribeCollection<EventoCalendario>('calendario', setEventos, undefined, constraints);
+  }, [canSeeJunta]);
 
   const visibleEventos = useMemo(() => {
-    if (isStaff || profile?.role === 'tesorero') return eventos;
-    return eventos.filter((e) => e.visibilidad === 'socios');
-  }, [eventos, isStaff, profile?.role]);
+    const byRole = canSeeJunta
+      ? eventos
+      : eventos.filter((e) => e.visibilidad === 'socios');
+    if (mostrarPasados) return byRole;
+    return byRole.filter((e) => isUpcomingOrOngoing(e.fechaInicio, e.fechaFin));
+  }, [eventos, canSeeJunta, mostrarPasados]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,7 +57,7 @@ export function CalendarioPage() {
   };
 
   const handleDelete = async (ev: EventoCalendario) => {
-    if (!auditActor || !window.confirm(`¿Eliminar el evento "${ev.titulo}"?`)) return;
+    if (!auditActor || !canDelete('calendario') || !window.confirm(`¿Eliminar el evento "${ev.titulo}"?`)) return;
     await removeDocument('calendario', ev.id, {
       actor: auditActor,
       modulo: 'calendario',
@@ -64,12 +71,21 @@ export function CalendarioPage() {
         title="Calendario Institucional"
         subtitle="Agenda de actos sociales, culturales y convocatorias de Junta"
         actions={
-          canWrite('calendario') && (
-            <button type="button" onClick={() => setModalOpen(true)} className="btn-primary">
-              <Plus className="h-4 w-4" />
-              Nuevo evento
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMostrarPasados((v) => !v)}
+              className="btn-secondary text-xs"
+            >
+              {mostrarPasados ? 'Ocultar pasados' : 'Ver historial pasado'}
             </button>
-          )
+            {canWrite('calendario') && (
+              <button type="button" onClick={() => setModalOpen(true)} className="btn-primary">
+                <Plus className="h-4 w-4" />
+                Nuevo evento
+              </button>
+            )}
+          </div>
         }
       />
 
@@ -92,7 +108,7 @@ export function CalendarioPage() {
                     </span>
                   )}
                   <span className="text-xs font-medium text-earth-700">
-                    {formatDate(ev.fechaInicio)}
+                    {formatDateTime(ev.fechaInicio)}
                   </span>
                 </div>
                 <h3 className="font-display text-2xl font-semibold text-forest-950">

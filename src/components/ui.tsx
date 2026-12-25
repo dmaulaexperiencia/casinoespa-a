@@ -38,14 +38,14 @@ export function formatDate(value?: unknown): string {
 }
 
 export function isUpcomingOrOngoing(
-  fechaInicio?: string,
-  fechaFin?: string,
+  fechaInicio?: unknown,
+  fechaFin?: unknown,
   nowMs: number = Date.now()
 ): boolean {
   const ref = fechaFin || fechaInicio;
   if (!ref) return true;
-  const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(ref.trim());
-  const d = isDateOnly ? new Date(`${ref.trim()}T23:59:59`) : parseDateValue(ref);
+  const isDateOnly = typeof ref === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ref.trim());
+  const d = isDateOnly ? new Date(`${String(ref).trim()}T23:59:59`) : parseDateValue(ref);
   if (!d) return true;
   return d.getTime() >= nowMs;
 }

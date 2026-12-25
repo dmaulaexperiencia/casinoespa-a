@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Activity, Calendar, ExternalLink, Landmark, TrendingUp, UserPlus, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { subscribeCollection } from '../services/firestoreService';
+import { canViewJuntaEvents } from '../lib/permissions';
+import { subscribeCollection, where } from '../services/firestoreService';
 import type {
   Actividad,
   EventoCalendario,
@@ -11,7 +12,14 @@ import type {
   Socio,
   SolicitudAlta,
 } from '../types/domain';
-import { formatCurrency, formatDate, PageHeader, StatCard, StatusBadge } from '../components/ui';
+import {
+  formatCurrency,
+  formatDateTime,
+  isUpcomingOrOngoing,
+  PageHeader,
+  StatCard,
+  StatusBadge,
+} from '../components/ui';
 
 export function DashboardPage() {
   const { profile, canRead } = useAuth();
@@ -24,18 +32,29 @@ export function DashboardPage() {
 
   useEffect(() => {
     const unsubs: Array<() => void> = [];
+    const role = profile?.role;
+    const uid = profile?.uid;
 
     if (canRead('socios')) {
       unsubs.push(subscribeCollection<Socio>('socios', setSocios));
     }
     if (canRead('solicitudes')) {
-      unsubs.push(subscribeCollection<SolicitudAlta>('solicitudes', setSolicitudes));
+      const constraints = role === 'socio' && uid ? [where('solicitanteUid', '==', uid)] : [];
+      unsubs.push(
+        subscribeCollection<SolicitudAlta>('solicitudes', setSolicitudes, undefined, constraints)
+      );
     }
     if (canRead('actividades')) {
-      unsubs.push(subscribeCollection<Actividad>('actividades', setActividades));
+      const constraints = role === 'socio' ? [where('estado', '==', 'publicada')] : [];
+      unsubs.push(
+        subscribeCollection<Actividad>('actividades', setActividades, undefined, constraints)
+      );
     }
     if (canRead('calendario')) {
-      unsubs.push(subscribeCollection<EventoCalendario>('calendario', setEventos));
+      const constraints = canViewJuntaEvents(role) ? [] : [where('visibilidad', '==', 'socios')];
+      unsubs.push(
+        subscribeCollection<EventoCalendario>('calendario', setEventos, undefined, constraints)
+      );
     }
     if (canRead('ingresos')) {
       unsubs.push(subscribeCollection<Ingreso>('ingresos', setIngresos));
@@ -45,7 +64,7 @@ export function DashboardPage() {
     }
 
     return () => unsubs.forEach((u) => u());
-  }, [canRead]);
+  }, [canRead, profile?.role, profile?.uid]);
 
   const sociosActivos = socios.filter((s) => s.estado === 'activo').length;
   const solicitudesPendientes = solicitudes.filter((s) => s.estado === 'pendiente').length;
@@ -53,6 +72,9 @@ export function DashboardPage() {
   const totalIngresos = ingresos.reduce((acc, i) => acc + (i.importe || 0), 0);
   const totalGastos = gastos.reduce((acc, g) => acc + (g.importe || 0), 0);
   const saldoNeto = totalIngresos - totalGastos;
+  const proximosEventos = eventos
+    .filter((ev) => isUpcomingOrOngoing(ev.fechaInicio, ev.fechaFin))
+    .sort((a, b) => String(a.fechaInicio || '').localeCompare(String(b.fechaInicio || '')));
 
   return (
     <div>
@@ -112,16 +134,16 @@ export function DashboardPage() {
               Próximos eventos
             </h2>
           </div>
-          {eventos.length === 0 ? (
-            <p className="text-sm text-earth-700">No hay eventos programados en el calendario.</p>
+          {proximosEventos.length === 0 ? (
+            <p className="text-sm text-earth-700">No hay eventos próximos programados en el calendario.</p>
           ) : (
             <ul className="divide-y divide-earth-200">
-              {eventos.slice(0, 5).map((ev) => (
+              {proximosEventos.slice(0, 5).map((ev) => (
                 <li key={ev.id} className="flex items-center justify-between py-3">
                   <div>
                     <p className="font-medium text-forest-950">{ev.titulo}</p>
                     <p className="text-xs text-earth-700">
-                      {formatDate(ev.fechaInicio)} · {ev.ubicacion}
+                      {formatDateTime(ev.fechaInicio)} · {ev.ubicacion}
                     </p>
                   </div>
                   <StatusBadge status={ev.tipo} />
@@ -147,7 +169,7 @@ export function DashboardPage() {
                   <div>
                     <p className="font-medium text-forest-950">{act.titulo}</p>
                     <p className="text-xs text-earth-700">
-                      {formatDate(act.fechaInicio)} · Aforo {act.aforoMaximo}
+                      {formatDateTime(act.fechaInicio)} · Aforo {act.aforoMaximo}
                     </p>
                   </div>
                   <StatusBadge status={act.estado} />
