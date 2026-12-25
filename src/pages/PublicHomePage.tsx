@@ -34,18 +34,18 @@ import { formatCurrency, formatDate, formatDateTime, Modal, StatusBadge } from '
 function renderPilarIcon(icono: PilarIcono) {
   switch (icono) {
     case 'users':
-      return <Users className="h-6 w-6" />;
+      return <Users className="h-5 w-5" />;
     case 'book':
-      return <BookOpen className="h-6 w-6" />;
+      return <BookOpen className="h-5 w-5" />;
     case 'award':
-      return <Award className="h-6 w-6" />;
+      return <Award className="h-5 w-5" />;
     case 'calendar':
-      return <Calendar className="h-6 w-6" />;
+      return <Calendar className="h-5 w-5" />;
     case 'sparkles':
-      return <Sparkles className="h-6 w-6" />;
+      return <Sparkles className="h-5 w-5" />;
     case 'landmark':
     default:
-      return <Landmark className="h-6 w-6" />;
+      return <Landmark className="h-5 w-5" />;
   }
 }
 
@@ -63,9 +63,7 @@ export function PublicHomePage() {
   const [scrollY, setScrollY] = useState(0);
 
   useEffect(() => {
-    const onScroll = () => {
-      setScrollY(window.scrollY || 0);
-    };
+    const onScroll = () => setScrollY(window.scrollY || 0);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
@@ -85,11 +83,12 @@ export function PublicHomePage() {
           }
         });
       },
-      { threshold: 0.12 }
+      { threshold: 0.1 }
     );
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, [eventos.length, actividades.length, fotos.length, webContenido]);
+
   const [insForm, setInsForm] = useState({ nombre: '', email: '', telefono: '' });
   const [insSending, setInsSending] = useState(false);
   const [insOk, setInsOk] = useState(false);
@@ -240,38 +239,42 @@ export function PublicHomePage() {
     };
   }, [configured]);
 
+  const safeHistoriaIdx = Math.min(
+    activeHistoriaIdx,
+    Math.max(0, webContenido.capitulosHistoria.length - 1)
+  );
+  const activeCap = webContenido.capitulosHistoria[safeHistoriaIdx];
+
   return (
-    <div className="min-h-screen bg-earth-50 text-forest-950">
-      {/* Navbar pública */}
-      <header className="sticky top-0 z-40 border-b border-earth-200/80 bg-earth-50/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#f6f1e7] text-forest-950">
+      {/* Barra de navegación editorial */}
+      <header className="sticky top-0 z-40 border-b border-forest-900/10 bg-[#f6f1e7]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
           <a href="#inicio" className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white p-1 shadow-sm ring-1 ring-earth-200">
-              <img
-                src="/images/logo-casino.png"
-                alt="Centro Cultural Casino España"
-                className="h-full w-full object-contain"
-              />
-            </div>
+            <img
+              src="/images/logo-casino.png"
+              alt="Centro Cultural Casino España"
+              className="h-11 w-11 object-contain drop-shadow-sm"
+            />
             <div>
-              <span className="font-display text-2xl font-semibold tracking-wide text-forest-950">
+              <span className="font-display text-2xl font-bold tracking-tight text-forest-950">
                 CasinoEspaña
               </span>
-              <p className="hidden text-[10px] font-semibold uppercase tracking-[0.2em] text-earth-700 sm:block">
+              <p className="hidden text-[10px] font-semibold uppercase tracking-[0.22em] text-earth-700 sm:block">
                 Centro Cultural Casino España
               </p>
             </div>
           </a>
 
-          <nav className="hidden items-center gap-7 text-sm font-medium text-forest-900 md:flex">
+          <nav className="hidden items-center gap-7 text-[13px] font-semibold tracking-wide text-forest-900 md:flex">
             <a href="#informacion" className="transition hover:text-earth-700">
-              Institución
+              Nuestra Casa
             </a>
             <a href="#historia" className="transition hover:text-earth-700">
               Historia
             </a>
             <a href="#eventos" className="transition hover:text-earth-700">
-              Eventos
+              Agenda
             </a>
             <a href="#galeria" className="transition hover:text-earth-700">
               Galería
@@ -283,19 +286,16 @@ export function PublicHomePage() {
 
           <Link
             to={isAuthenticated ? '/panel' : '/login'}
-            className="btn-primary py-2 text-xs sm:text-sm"
+            className="inline-flex items-center gap-2 rounded-full bg-forest-900 px-4 py-2 text-xs font-semibold text-earth-50 shadow-sm transition hover:bg-forest-800 sm:text-sm"
           >
-            <LogIn className="h-4 w-4" />
-            {isAuthenticated ? 'Ir al Panel' : 'Área de Socios'}
+            <LogIn className="h-4 w-4 text-earth-300" />
+            {isAuthenticated ? 'Panel' : 'Área de Socios'}
           </Link>
         </div>
       </header>
 
-      {/* Hero elegante con imagen del salón de billar, transparencia y efecto parallax */}
-      <section
-        id="inicio"
-        className="relative overflow-hidden bg-forest-950 text-earth-50"
-      >
+      {/* Cabecera compacta con Salón de Billar, transparencia equilibrada y parallax */}
+      <section id="inicio" className="relative overflow-hidden bg-forest-950 text-earth-50">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-24 -bottom-24 inset-x-0 opacity-20"
@@ -311,35 +311,32 @@ export function PublicHomePage() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-gradient-to-r from-forest-950/96 via-forest-950/88 to-earth-950/80"
         />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-forest-950/70 to-transparent"
-        />
+
         <div className="relative mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:items-center lg:px-8 lg:py-16">
           <div className="lg:col-span-7">
-            <p className="animate-gentle-float tag-float inline-flex items-center gap-2 rounded-full border border-earth-300/40 bg-forest-950/60 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-earth-200 backdrop-blur-sm">
+            <div className="animate-gentle-float tag-float inline-flex items-center gap-2 rounded-full border border-earth-300/35 bg-forest-950/60 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-earth-200 backdrop-blur-sm">
               <Sparkles className="h-3.5 w-3.5 text-earth-300" />
-              Tradición, Cultura y Encuentro
-            </p>
-            <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.06] text-earth-50 drop-shadow-sm sm:text-5xl">
-              Un espacio histórico para la vida social y cultural de nuestra ciudad.
+              Tradición · Tertulia · Cultura
+            </div>
+            <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.04] tracking-tight text-earth-50 sm:text-5xl lg:text-[3.4rem]">
+              Un salón histórico para la vida cultural y social de nuestra ciudad.
             </h1>
-            <p className="mt-4 max-w-2xl text-base leading-relaxed text-earth-50/95">
-              En <strong>CasinoEspaña</strong> reunimos a socios, familias y amantes de las artes
-              en torno a conferencias, tertulias, conciertos, torneos y celebraciones en un entorno
-              sereno y distinguido.
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-earth-100/90 sm:text-base">
+              En <strong>Centro Cultural Casino España</strong> preservamos el encuentro cercano
+              entre generaciones: ajedrez, dominó, biblioteca, conferencias y celebraciones bajo
+              nuestros tradicionales techos de madera y azulejos.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <a
                 href="#eventos"
-                className="inline-flex items-center gap-2 rounded-xl bg-earth-400 px-5 py-3 text-sm font-semibold text-forest-950 shadow-sm transition hover:bg-earth-300"
+                className="inline-flex items-center gap-2 rounded-full bg-earth-400 px-5 py-2.5 text-sm font-semibold text-forest-950 shadow-sm transition hover:bg-earth-300"
               >
-                Explorar agenda
+                Ver agenda
                 <ArrowRight className="h-4 w-4" />
               </a>
               <a
                 href="#hacerse-socio"
-                className="inline-flex items-center gap-2 rounded-xl border border-earth-300/40 px-5 py-3 text-sm font-semibold text-earth-100 transition hover:bg-forest-800/60"
+                className="inline-flex items-center gap-2 rounded-full border border-earth-300/45 px-5 py-2.5 text-sm font-semibold text-earth-100 transition hover:bg-forest-800/60"
               >
                 <UserPlus className="h-4 w-4" />
                 Hacerse socio
@@ -350,52 +347,31 @@ export function PublicHomePage() {
           <div
             className="lg:col-span-5"
             style={{
-              transform: `translate3d(0, ${Math.min(scrollY * -0.08, 0)}px, 0)`,
+              transform: `translate3d(0, ${Math.min(scrollY * -0.07, 0)}px, 0)`,
             }}
           >
-            <div className="overflow-hidden rounded-3xl border border-earth-300/35 bg-forest-950/65 shadow-2xl backdrop-blur-md transition duration-500 hover:border-earth-300/60">
-              <div className="relative aspect-[4/3] w-full overflow-hidden">
+            <div className="overflow-hidden rounded-2xl border border-earth-300/30 bg-forest-950/70 shadow-2xl backdrop-blur-md">
+              <div className="relative aspect-[16/10] w-full overflow-hidden">
                 <img
                   src="/images/interior-casino.jpg"
-                  alt="Salón tradicional con azulejos andaluces del Centro Cultural Casino España"
+                  alt="Salón tradicional del Centro Cultural Casino España"
                   className="h-full w-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-forest-950/85 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-forest-950/90 via-forest-950/20 to-transparent" />
                 <div className="absolute bottom-3 left-4 right-4 flex items-center gap-3">
-                  <div className="h-12 w-12 shrink-0 rounded-xl bg-earth-50/95 p-1 shadow">
+                  <div className="h-11 w-11 shrink-0 rounded-lg bg-earth-50/95 p-1 shadow">
                     <img
                       src="/images/logo-casino.png"
-                      alt="Escudo Centro Cultural Casino España"
+                      alt="Escudo Casino España"
                       className="h-full w-full object-contain"
                     />
                   </div>
                   <div>
                     <p className="font-display text-xl font-semibold text-earth-50">
-                      Nuestros Salones Tradicionales
+                      Salones Nobles y Tertulia
                     </p>
                     <p className="text-xs text-earth-200">
-                      Azulejos sevillanos, madera noble y tertulia
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <div className="azulejo-divider" />
-              <div className="space-y-3 p-6 text-sm text-forest-200">
-                <div className="flex items-start gap-3">
-                  <Landmark className="mt-0.5 h-5 w-5 shrink-0 text-earth-300" />
-                  <div>
-                    <p className="font-semibold text-earth-50">Ajedrez, Dominó y Biblioteca</p>
-                    <p className="text-xs text-forest-300">
-                      Cultura, lectura y juegos de salón en un ambiente acogedor.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <Calendar className="mt-0.5 h-5 w-5 shrink-0 text-earth-300" />
-                  <div>
-                    <p className="font-semibold text-earth-50">Programación Continua</p>
-                    <p className="text-xs text-forest-300">
-                      {eventos.length + actividades.length} eventos y actividades publicados.
+                      {eventos.length + actividades.length} citas en nuestra agenda cultural
                     </p>
                   </div>
                 </div>
@@ -406,66 +382,75 @@ export function PublicHomePage() {
         <div className="azulejo-divider" />
       </section>
 
-      {/* Información Institucional (editable desde Admin) */}
+      {/* Sección Nuestra Casa — Columnas arquitectónicas con numeración editorial */}
       <section id="informacion" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="mb-10 max-w-2xl">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-forest-700">
-            {webContenido.nuestraCasaEyebrow}
+        <div className="mb-10 flex flex-col justify-between gap-4 border-b border-forest-900/15 pb-6 md:flex-row md:items-end">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-[0.22em] text-earth-700">
+              {webContenido.nuestraCasaEyebrow}
+            </span>
+            <h2 className="mt-1.5 font-display text-4xl font-semibold text-forest-950 sm:text-5xl">
+              {webContenido.nuestraCasaTitulo}
+            </h2>
+          </div>
+          <p className="max-w-sm text-xs leading-relaxed text-earth-800 sm:text-sm">
+            Tres pilares que definen la vida diaria de nuestra sociedad cultural desde su fundación.
           </p>
-          <h2 className="mt-2 font-display text-4xl font-semibold text-forest-950">
-            {webContenido.nuestraCasaTitulo}
-          </h2>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid gap-8 md:grid-cols-3">
           {webContenido.pilares.map((pilar, idx) => (
             <div
               key={pilar.id}
-              className="card-elegant card-hover-lift reveal-on-scroll p-6"
-              style={{ transitionDelay: `${idx * 70}ms` }}
+              className="reveal-on-scroll group relative border-t-2 border-forest-900/20 pt-6 transition hover:border-forest-700"
+              style={{ transitionDelay: `${idx * 80}ms` }}
             >
-              <div
-                className={`tag-float mb-4 inline-flex rounded-xl p-3 ${
-                  idx % 2 === 0
-                    ? 'bg-forest-100 text-forest-800'
-                    : 'bg-earth-100 text-earth-800'
-                }`}
-              >
-                {renderPilarIcon(pilar.icono)}
+              <div className="mb-4 flex items-center justify-between">
+                <span className="font-display text-3xl font-bold text-earth-500">
+                  0{idx + 1}
+                </span>
+                <span className="tag-float rounded-full bg-forest-900/5 p-2.5 text-forest-800 ring-1 ring-forest-900/10">
+                  {renderPilarIcon(pilar.icono)}
+                </span>
               </div>
               <h3 className="font-display text-2xl font-semibold text-forest-950">
                 {pilar.titulo}
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-earth-800">{pilar.descripcion}</p>
+              <p className="mt-2.5 text-sm leading-relaxed text-earth-800">
+                {pilar.descripcion}
+              </p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Apartado destacado de Historia con pestañas interactivas e imágenes */}
-      <section
-        id="historia"
-        className="border-t border-earth-200/80 bg-gradient-to-b from-earth-100/70 to-earth-50 py-16"
-      >
+      {/* Apartado destacado de Historia — Crónica interactiva con pestañas e imágenes */}
+      <section id="historia" className="bg-forest-950 py-16 text-earth-50">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-8 max-w-3xl">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-forest-700">
-              {webContenido.historiaEyebrow}
-            </p>
-            <h2 className="mt-2 font-display text-4xl font-semibold text-forest-950 sm:text-5xl">
-              {webContenido.historiaTitulo}
-            </h2>
+          <div className="mb-8 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+            <div className="max-w-2xl">
+              <span className="text-xs font-bold uppercase tracking-[0.22em] text-earth-300">
+                {webContenido.historiaEyebrow}
+              </span>
+              <h2 className="mt-2 font-display text-4xl font-semibold text-earth-50 sm:text-5xl">
+                {webContenido.historiaTitulo}
+              </h2>
+            </div>
             {webContenido.historiaSubtitulo && (
-              <p className="mt-2 text-sm leading-relaxed text-earth-800 sm:text-base">
+              <p className="max-w-md text-sm leading-relaxed text-forest-200">
                 {webContenido.historiaSubtitulo}
               </p>
             )}
           </div>
 
-          {/* Barra de pestañas */}
-          <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Etapas de la historia">
+          {/* Pestañas de capítulos */}
+          <div
+            className="mb-6 flex flex-wrap gap-2 border-b border-forest-800 pb-4"
+            role="tablist"
+            aria-label="Etapas de la historia"
+          >
             {webContenido.capitulosHistoria.map((cap, idx) => {
-              const active = idx === Math.min(activeHistoriaIdx, webContenido.capitulosHistoria.length - 1);
+              const active = idx === safeHistoriaIdx;
               return (
                 <button
                   key={cap.id}
@@ -473,413 +458,441 @@ export function PublicHomePage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveHistoriaIdx(idx)}
-                  className={`tag-float rounded-xl px-4 py-2.5 text-xs font-semibold transition sm:text-sm ${
+                  className={`tag-float rounded-full px-4 py-2 text-xs font-semibold transition sm:text-sm ${
                     active
-                      ? 'bg-forest-900 text-earth-50 shadow-sm ring-1 ring-earth-400/30'
-                      : 'border border-earth-300 bg-white text-forest-900 hover:bg-earth-100'
+                      ? 'bg-earth-400 text-forest-950 shadow-sm'
+                      : 'border border-forest-700 bg-forest-900/60 text-earth-100 hover:bg-forest-800'
                   }`}
                 >
-                  {cap.pestana}
+                  {String(idx + 1).padStart(2, '0')} · {cap.pestana}
                 </button>
               );
             })}
           </div>
 
-          {/* Contenido del capítulo activo */}
-          {(() => {
-            const safeIdx = Math.min(
-              activeHistoriaIdx,
-              Math.max(0, webContenido.capitulosHistoria.length - 1)
-            );
-            const cap = webContenido.capitulosHistoria[safeIdx];
-            if (!cap) return null;
-            return (
-              <div className="card-elegant overflow-hidden shadow-md">
-                <div className="grid lg:grid-cols-12">
-                  {cap.imagenUrl && (
-                    <div className="relative bg-forest-950 lg:col-span-5">
-                      <img
-                        src={cap.imagenUrl}
-                        alt={cap.titulo}
-                        className="h-72 w-full object-cover lg:h-full"
-                      />
-                      {cap.pieFoto && (
-                        <p className="bg-forest-950/85 px-4 py-2 text-xs text-earth-200">
-                          {cap.pieFoto}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                  <div
-                    className={`flex flex-col justify-between p-6 sm:p-10 ${
-                      cap.imagenUrl ? 'lg:col-span-7' : 'lg:col-span-12'
-                    }`}
-                  >
-                    <div>
-                      <span className="inline-block rounded-full bg-earth-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-earth-800">
-                        {cap.epoca}
-                      </span>
-                      <h3 className="mt-4 font-display text-3xl font-semibold text-forest-950 sm:text-4xl">
-                        {cap.titulo}
-                      </h3>
-                      <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-earth-900">
-                        {cap.contenido}
+          {activeCap && (
+            <div className="overflow-hidden rounded-2xl border border-forest-800 bg-forest-900/60 shadow-2xl">
+              <div className="grid lg:grid-cols-12">
+                {activeCap.imagenUrl && (
+                  <div className="relative bg-forest-950 lg:col-span-5">
+                    <img
+                      src={activeCap.imagenUrl}
+                      alt={activeCap.titulo}
+                      className="h-72 w-full object-cover lg:h-full"
+                    />
+                    {activeCap.pieFoto && (
+                      <p className="bg-forest-950/90 px-4 py-2.5 text-xs text-earth-200">
+                        {activeCap.pieFoto}
                       </p>
-                    </div>
-
-                    {webContenido.capitulosHistoria.length > 1 && (
-                      <div className="mt-8 flex items-center justify-between border-t border-earth-200 pt-4">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setActiveHistoriaIdx(
-                              (safeIdx - 1 + webContenido.capitulosHistoria.length) %
-                                webContenido.capitulosHistoria.length
-                            )
-                          }
-                          className="btn-secondary py-1.5 text-xs"
-                        >
-                          <ArrowLeft className="h-3.5 w-3.5" />
-                          Anterior
-                        </button>
-                        <span className="text-xs font-medium text-earth-700">
-                          {safeIdx + 1} / {webContenido.capitulosHistoria.length}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setActiveHistoriaIdx(
-                              (safeIdx + 1) % webContenido.capitulosHistoria.length
-                            )
-                          }
-                          className="btn-secondary py-1.5 text-xs"
-                        >
-                          Siguiente
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
                     )}
                   </div>
+                )}
+                <div
+                  className={`flex flex-col justify-between p-6 sm:p-10 ${
+                    activeCap.imagenUrl ? 'lg:col-span-7' : 'lg:col-span-12'
+                  }`}
+                >
+                  <div>
+                    <span className="inline-block rounded-full border border-earth-400/30 bg-earth-500/15 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-earth-200">
+                      {activeCap.epoca}
+                    </span>
+                    <h3 className="mt-4 font-display text-3xl font-semibold text-earth-50 sm:text-4xl">
+                      {activeCap.titulo}
+                    </h3>
+                    <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-forest-100 sm:text-base">
+                      {activeCap.contenido}
+                    </p>
+                  </div>
+
+                  {webContenido.capitulosHistoria.length > 1 && (
+                    <div className="mt-8 flex items-center justify-between border-t border-forest-800 pt-4">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveHistoriaIdx(
+                            (safeHistoriaIdx - 1 + webContenido.capitulosHistoria.length) %
+                              webContenido.capitulosHistoria.length
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-full border border-forest-700 px-3.5 py-1.5 text-xs font-semibold text-earth-100 transition hover:bg-forest-800"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        Anterior
+                      </button>
+                      <span className="text-xs font-medium text-earth-300">
+                        Capítulo {safeHistoriaIdx + 1} de {webContenido.capitulosHistoria.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveHistoriaIdx(
+                            (safeHistoriaIdx + 1) % webContenido.capitulosHistoria.length
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-full border border-forest-700 px-3.5 py-1.5 text-xs font-semibold text-earth-100 transition hover:bg-forest-800"
+                      >
+                        Siguiente
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
-            );
-          })()}
+            </div>
+          )}
         </div>
       </section>
 
-      {/* Calendario de Eventos Público */}
-      <section id="eventos" className="border-y border-earth-200/80 bg-white/70 py-16">
+      {/* Agenda de Actividades y Eventos */}
+      <section id="eventos" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mb-10 flex flex-col justify-between gap-4 border-b border-forest-900/15 pb-6 sm:flex-row sm:items-end">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-[0.22em] text-earth-700">
+              Agenda Oficial
+            </span>
+            <h2 className="mt-1.5 font-display text-4xl font-semibold text-forest-950 sm:text-5xl">
+              Actividades y Calendario
+            </h2>
+          </div>
+          <Link
+            to={isAuthenticated ? '/panel' : '/login'}
+            className="inline-flex items-center gap-2 rounded-full border border-forest-900/20 bg-white px-4 py-2 text-xs font-semibold text-forest-900 transition hover:bg-earth-100"
+          >
+            Acceso Área de Socios
+          </Link>
+        </div>
+
+        {eventos.length === 0 && actividades.length === 0 ? (
+          <div className="rounded-2xl border border-earth-300/70 bg-white/80 p-10 text-center">
+            <Calendar className="mx-auto mb-3 h-8 w-8 text-forest-700" />
+            <p className="font-display text-2xl font-semibold text-forest-950">
+              Próximamente nuevos eventos
+            </p>
+            <p className="mt-1 text-sm text-earth-700">
+              La Junta Directiva está preparando la agenda cultural de la temporada.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {actividades.map((act) => {
+              const soloSocios = act.accesoInscripcion === 'socios';
+              return (
+                <article
+                  key={`act-${act.id}`}
+                  className="card-hover-lift reveal-on-scroll flex flex-col justify-between overflow-hidden rounded-2xl border border-earth-300/70 bg-white shadow-sm"
+                >
+                  <div>
+                    {act.imagenUrl && (
+                      <div className="aspect-[16/9] w-full overflow-hidden bg-earth-100">
+                        <img
+                          src={act.imagenUrl}
+                          alt={act.titulo}
+                          className="h-full w-full object-cover transition duration-500 hover:scale-105"
+                        />
+                      </div>
+                    )}
+                    <div className="p-6">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={`tag-float rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            soloSocios
+                              ? 'bg-forest-900 text-earth-100'
+                              : 'bg-forest-100 text-forest-900'
+                          }`}
+                        >
+                          {soloSocios ? 'Reservada a socios' : 'Abierta a todos'}
+                        </span>
+                        <span className="text-xs font-semibold text-earth-700">
+                          {formatDateTime(act.fechaInicio)}
+                        </span>
+                      </div>
+                      <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
+                        {act.titulo}
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-earth-800">
+                        {act.descripcion}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-3 border-t border-earth-200 px-6 py-4">
+                    <div className="flex items-center justify-between text-xs font-medium text-forest-800">
+                      <span className="flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 text-earth-700" />
+                        {act.ubicacion}
+                      </span>
+                      <span className="font-semibold text-forest-900">
+                        {act.precioSocio === 0 ? 'Gratuita' : formatCurrency(act.precioSocio)}
+                      </span>
+                    </div>
+                    {soloSocios ? (
+                      <Link
+                        to={isAuthenticated ? '/actividades' : '/login'}
+                        className="btn-secondary w-full rounded-full py-2 text-xs"
+                      >
+                        {isAuthenticated
+                          ? 'Apuntarse en Área de Socios'
+                          : 'Solo socios · Iniciar sesión'}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInsOk(false);
+                          setInsError(null);
+                          setInsForm({
+                            nombre: profile?.displayName || '',
+                            email: profile?.email || '',
+                            telefono: profile?.telefono || '',
+                          });
+                          setInscripcionAct(act);
+                        }}
+                        className="btn-primary w-full rounded-full py-2 text-xs"
+                      >
+                        Apuntarse a la actividad
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+
+            {eventos.map((ev) => (
+              <article
+                key={`ev-${ev.id}`}
+                className="card-hover-lift reveal-on-scroll flex flex-col justify-between rounded-2xl border border-earth-300/70 bg-white p-6 shadow-sm"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <StatusBadge status={ev.tipo} />
+                    <span className="text-xs font-semibold text-earth-700">
+                      {formatDateTime(ev.fechaInicio)}
+                    </span>
+                  </div>
+                  <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
+                    {ev.titulo}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-earth-800">{ev.descripcion}</p>
+                </div>
+                <p className="mt-4 flex items-center gap-1.5 border-t border-earth-200 pt-3 text-xs font-medium text-forest-800">
+                  <MapPin className="h-3.5 w-3.5 text-earth-700" />
+                  {ev.ubicacion}
+                </p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Galería Fotográfica con diseño asimétrico */}
+      <section id="galeria" className="border-y border-forest-900/10 bg-white/70 py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-forest-700">
-                Agenda Oficial
-              </p>
-              <h2 className="mt-2 font-display text-4xl font-semibold text-forest-950">
-                Calendario de Eventos
-              </h2>
-            </div>
-            <Link to={isAuthenticated ? '/panel' : '/login'} className="btn-secondary text-xs">
-              Inscribirse desde el Área de Socios
-            </Link>
+          <div className="mb-10 border-b border-forest-900/15 pb-6">
+            <span className="text-xs font-bold uppercase tracking-[0.22em] text-earth-700">
+              Archivo Gráfico
+            </span>
+            <h2 className="mt-1.5 font-display text-4xl font-semibold text-forest-950 sm:text-5xl">
+              Galería de CasinoEspaña
+            </h2>
           </div>
 
-          {eventos.length === 0 && actividades.length === 0 ? (
-            <div className="card-elegant p-10 text-center">
-              <Calendar className="mx-auto mb-3 h-8 w-8 text-forest-700" />
+          {fotos.length === 0 ? (
+            <div className="rounded-2xl border border-earth-300/70 bg-[#f6f1e7] p-10 text-center">
+              <ImageIcon className="mx-auto mb-3 h-8 w-8 text-forest-700" />
               <p className="font-display text-2xl font-semibold text-forest-950">
-                Próximamente nuevos eventos
+                Galería en preparación
               </p>
               <p className="mt-1 text-sm text-earth-700">
-                La Junta Directiva está preparando la agenda cultural de la temporada.
+                Las fotografías publicadas desde administración aparecerán aquí automáticamente.
               </p>
             </div>
           ) : (
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {actividades.map((act) => {
-                const soloSocios = act.accesoInscripcion === 'socios';
-                return (
-                  <article key={`act-${act.id}`} className="card-elegant card-hover-lift reveal-on-scroll flex flex-col justify-between overflow-hidden">
-                    <div>
-                      {act.imagenUrl && (
-                        <div className="aspect-[16/9] w-full overflow-hidden bg-earth-100">
-                          <img
-                            src={act.imagenUrl}
-                            alt={act.titulo}
-                            className="h-full w-full object-cover transition duration-500 hover:scale-105"
-                          />
-                        </div>
-                      )}
-                      <div className="p-6">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span
-                            className={`tag-float rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                              soloSocios
-                                ? 'bg-forest-900 text-earth-100'
-                                : 'bg-forest-100 text-forest-800'
-                            }`}
-                          >
-                            {soloSocios ? 'Reservada a socios' : 'Abierta a todos'}
-                          </span>
-                          <span className="text-xs font-semibold text-earth-700">
-                            {formatDateTime(act.fechaInicio)}
-                          </span>
-                        </div>
-                        <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
-                          {act.titulo}
-                        </h3>
-                        <p className="mt-2 text-sm leading-relaxed text-earth-800">{act.descripcion}</p>
-                      </div>
-                    </div>
-                    <div className="space-y-3 border-t border-earth-200 px-6 py-4">
-                      <div className="flex items-center justify-between text-xs font-medium text-forest-800">
-                        <span className="flex items-center gap-1.5">
-                          <MapPin className="h-3.5 w-3.5 text-earth-700" />
-                          {act.ubicacion}
-                        </span>
-                        <span className="font-semibold text-forest-900">
-                          {act.precioSocio === 0 ? 'Gratuita' : formatCurrency(act.precioSocio)}
-                        </span>
-                      </div>
-                      {soloSocios ? (
-                        <Link
-                          to={isAuthenticated ? '/actividades' : '/login'}
-                          className="btn-secondary w-full py-2 text-xs"
-                        >
-                          {isAuthenticated ? 'Apuntarse en Área de Socios' : 'Solo socios · Iniciar sesión'}
-                        </Link>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setInsOk(false);
-                            setInsError(null);
-                            setInsForm({
-                              nombre: profile?.displayName || '',
-                              email: profile?.email || '',
-                              telefono: profile?.telefono || '',
-                            });
-                            setInscripcionAct(act);
-                          }}
-                          className="btn-primary w-full py-2 text-xs"
-                        >
-                          Apuntarse a la actividad
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-              {eventos.map((ev) => (
-                <article key={`ev-${ev.id}`} className="card-elegant card-hover-lift reveal-on-scroll flex flex-col justify-between p-6">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <StatusBadge status={ev.tipo} />
-                      <span className="text-xs font-semibold text-earth-700">
-                        {formatDateTime(ev.fechaInicio)}
-                      </span>
-                    </div>
-                    <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
-                      {ev.titulo}
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-earth-800">{ev.descripcion}</p>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {fotos.map((f, idx) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setSelectedFoto(f)}
+                  className={`card-hover-lift reveal-on-scroll group overflow-hidden rounded-2xl border border-earth-300/70 bg-white text-left shadow-sm ${
+                    idx === 0 && fotos.length > 2 ? 'sm:col-span-2 lg:col-span-2' : ''
+                  }`}
+                >
+                  <div
+                    className={`w-full overflow-hidden bg-earth-100 ${
+                      idx === 0 && fotos.length > 2 ? 'aspect-[16/9]' : 'aspect-[4/3]'
+                    }`}
+                  >
+                    <img
+                      src={f.imagenUrl}
+                      alt={f.titulo}
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
                   </div>
-                  <p className="mt-4 flex items-center gap-1.5 border-t border-earth-200 pt-3 text-xs font-medium text-forest-800">
-                    <MapPin className="h-3.5 w-3.5 text-earth-700" />
-                    {ev.ubicacion}
-                  </p>
-                </article>
+                  <div className="p-4">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-forest-700">
+                      {f.categoria}
+                    </span>
+                    <h3 className="mt-1 font-display text-xl font-semibold text-forest-950">
+                      {f.titulo}
+                    </h3>
+                    {f.descripcion && (
+                      <p className="mt-1 line-clamp-2 text-xs text-earth-700">{f.descripcion}</p>
+                    )}
+                  </div>
+                </button>
               ))}
             </div>
           )}
         </div>
       </section>
 
-      {/* Galería de Fotos */}
-      <section id="galeria" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="mb-10">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-forest-700">
-            Archivo Gráfico
-          </p>
-          <h2 className="mt-2 font-display text-4xl font-semibold text-forest-950">
-            Galería de CasinoEspaña
-          </h2>
-          <p className="mt-2 text-sm text-earth-800">
-            Instantáneas de nuestros salones, encuentros sociales y actos culturales.
-          </p>
-        </div>
-
-        {fotos.length === 0 ? (
-          <div className="card-elegant p-10 text-center">
-            <ImageIcon className="mx-auto mb-3 h-8 w-8 text-forest-700" />
-            <p className="font-display text-2xl font-semibold text-forest-950">
-              Galería en preparación
-            </p>
-            <p className="mt-1 text-sm text-earth-700">
-              Las fotografías publicadas desde administración aparecerán aquí automáticamente.
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {fotos.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setSelectedFoto(f)}
-                className="card-elegant card-hover-lift reveal-on-scroll group overflow-hidden text-left"
-              >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-earth-100">
-                  <img
-                    src={f.imagenUrl}
-                    alt={f.titulo}
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                  />
-                </div>
-                <div className="p-4">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-forest-700">
-                    {f.categoria}
-                  </span>
-                  <h3 className="mt-1 font-display text-xl font-semibold text-forest-950">
-                    {f.titulo}
-                  </h3>
-                  {f.descripcion && (
-                    <p className="mt-1 line-clamp-2 text-xs text-earth-700">{f.descripcion}</p>
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Formulario público para hacerse socio */}
-      <section id="hacerse-socio" className="border-t border-earth-200/80 bg-white/75 py-16">
-        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-8 text-center">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-forest-700">
-              Solicitud de Ingreso
-            </p>
-            <h2 className="mt-2 font-display text-4xl font-semibold text-forest-950">
-              Hacerse Socio de CasinoEspaña
-            </h2>
-            <p className="mx-auto mt-2 max-w-xl text-sm text-earth-800">
-              Completa este formulario para solicitar tu alta como socio. Secretaría revisará tu
-              petición y se pondrá en contacto contigo.
-            </p>
-          </div>
-
-          <div className="card-elegant p-6 sm:p-8">
-            {solicitudEnviada ? (
-              <div className="py-6 text-center">
-                <CheckCircle2 className="mx-auto mb-3 h-10 w-10 text-forest-700" />
-                <h3 className="font-display text-2xl font-semibold text-forest-950">
-                  ¡Solicitud recibida correctamente!
-                </h3>
-                <p className="mt-2 text-sm text-earth-800">
-                  Tu solicitud ha quedado registrada para revisión por Secretaría y Junta Directiva.
+      {/* Invitación y Formulario para Hacerse Socio */}
+      <section id="hacerse-socio" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="overflow-hidden rounded-3xl border border-earth-300/80 bg-white shadow-lg">
+          <div className="grid lg:grid-cols-12">
+            <div className="flex flex-col justify-between bg-forest-950 p-8 text-earth-50 lg:col-span-5 lg:p-10">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-[0.22em] text-earth-300">
+                  Solicitud de Ingreso
+                </span>
+                <h2 className="mt-2 font-display text-4xl font-semibold text-earth-50">
+                  Forma parte de CasinoEspaña
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-forest-200">
+                  Disfruta de acceso a todos nuestros salones, biblioteca, campeonatos sociales,
+                  actividades exclusivas y participación en la vida cultural de la entidad.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setSolicitudEnviada(false)}
-                  className="btn-secondary mt-5 text-xs"
-                >
-                  Enviar otra solicitud
-                </button>
               </div>
-            ) : (
-              <form onSubmit={handleSolicitudSubmit} className="grid gap-4 sm:grid-cols-2">
-                {solicitudError && (
-                  <div className="sm:col-span-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-                    {solicitudError}
-                  </div>
-                )}
-                <div>
-                  <label className="label-field">Nombre</label>
-                  <input
-                    required
-                    minLength={2}
-                    value={socioForm.nombre}
-                    onChange={(e) => setSocioForm({ ...socioForm, nombre: e.target.value })}
-                    className="input-field"
-                    placeholder="Tu nombre"
-                  />
-                </div>
-                <div>
-                  <label className="label-field">Apellidos</label>
-                  <input
-                    required
-                    minLength={2}
-                    value={socioForm.apellidos}
-                    onChange={(e) => setSocioForm({ ...socioForm, apellidos: e.target.value })}
-                    className="input-field"
-                    placeholder="Tus apellidos"
-                  />
-                </div>
-                <div>
-                  <label className="label-field">DNI / NIE</label>
-                  <input
-                    required
-                    minLength={5}
-                    value={socioForm.dni}
-                    onChange={(e) => setSocioForm({ ...socioForm, dni: e.target.value })}
-                    className="input-field"
-                    placeholder="12345678A"
-                  />
-                </div>
-                <div>
-                  <label className="label-field">Correo electrónico</label>
-                  <input
-                    type="email"
-                    required
-                    value={socioForm.email}
-                    onChange={(e) => setSocioForm({ ...socioForm, email: e.target.value })}
-                    className="input-field"
-                    placeholder="correo@ejemplo.es"
-                  />
-                </div>
-                <div>
-                  <label className="label-field">Teléfono</label>
-                  <input
-                    required
-                    value={socioForm.telefono}
-                    onChange={(e) => setSocioForm({ ...socioForm, telefono: e.target.value })}
-                    className="input-field"
-                    placeholder="600 000 000"
-                  />
-                </div>
-                <div>
-                  <label className="label-field">Dirección</label>
-                  <input
-                    required
-                    value={socioForm.direccion}
-                    onChange={(e) => setSocioForm({ ...socioForm, direccion: e.target.value })}
-                    className="input-field"
-                    placeholder="Calle, número, localidad"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="label-field">Presentación / Observaciones (opcional)</label>
-                  <textarea
-                    rows={3}
-                    value={socioForm.motivo}
-                    onChange={(e) => setSocioForm({ ...socioForm, motivo: e.target.value })}
-                    className="input-field"
-                    placeholder="Cuéntanos brevemente tu interés en formar parte de CasinoEspaña..."
-                  />
-                </div>
-                <div className="sm:col-span-2 flex justify-end pt-2">
-                  <button type="submit" disabled={sendingSolicitud} className="btn-primary px-6 py-3">
-                    <UserPlus className="h-4 w-4" />
-                    {sendingSolicitud ? 'Enviando solicitud...' : 'Enviar solicitud de alta'}
+              <div className="mt-8 flex items-center gap-3 border-t border-forest-800 pt-6">
+                <img
+                  src="/images/logo-casino.png"
+                  alt="Escudo Casino España"
+                  className="h-12 w-12 rounded-lg bg-earth-50 p-1 object-contain"
+                />
+                <p className="text-xs text-earth-200">
+                  Secretaría revisará tu solicitud y se pondrá en contacto contigo a la mayor
+                  brevedad.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-6 sm:p-10 lg:col-span-7">
+              {solicitudEnviada ? (
+                <div className="py-10 text-center">
+                  <CheckCircle2 className="mx-auto mb-3 h-10 w-10 text-forest-700" />
+                  <h3 className="font-display text-2xl font-semibold text-forest-950">
+                    ¡Solicitud recibida correctamente!
+                  </h3>
+                  <p className="mt-2 text-sm text-earth-800">
+                    Tu solicitud ha quedado registrada para revisión por Secretaría y Junta
+                    Directiva.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSolicitudEnviada(false)}
+                    className="btn-secondary mt-5 rounded-full text-xs"
+                  >
+                    Enviar otra solicitud
                   </button>
                 </div>
-              </form>
-            )}
+              ) : (
+                <form onSubmit={handleSolicitudSubmit} className="grid gap-4 sm:grid-cols-2">
+                  {solicitudError && (
+                    <div className="sm:col-span-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                      {solicitudError}
+                    </div>
+                  )}
+                  <div>
+                    <label className="label-field">Nombre</label>
+                    <input
+                      required
+                      minLength={2}
+                      value={socioForm.nombre}
+                      onChange={(e) => setSocioForm({ ...socioForm, nombre: e.target.value })}
+                      className="input-field"
+                      placeholder="Tu nombre"
+                    />
+                  </div>
+                  <div>
+                    <label className="label-field">Apellidos</label>
+                    <input
+                      required
+                      minLength={2}
+                      value={socioForm.apellidos}
+                      onChange={(e) => setSocioForm({ ...socioForm, apellidos: e.target.value })}
+                      className="input-field"
+                      placeholder="Tus apellidos"
+                    />
+                  </div>
+                  <div>
+                    <label className="label-field">DNI / NIE</label>
+                    <input
+                      required
+                      minLength={5}
+                      value={socioForm.dni}
+                      onChange={(e) => setSocioForm({ ...socioForm, dni: e.target.value })}
+                      className="input-field"
+                      placeholder="12345678A"
+                    />
+                  </div>
+                  <div>
+                    <label className="label-field">Correo electrónico</label>
+                    <input
+                      type="email"
+                      required
+                      value={socioForm.email}
+                      onChange={(e) => setSocioForm({ ...socioForm, email: e.target.value })}
+                      className="input-field"
+                      placeholder="correo@ejemplo.es"
+                    />
+                  </div>
+                  <div>
+                    <label className="label-field">Teléfono</label>
+                    <input
+                      required
+                      value={socioForm.telefono}
+                      onChange={(e) => setSocioForm({ ...socioForm, telefono: e.target.value })}
+                      className="input-field"
+                      placeholder="600 000 000"
+                    />
+                  </div>
+                  <div>
+                    <label className="label-field">Dirección</label>
+                    <input
+                      required
+                      value={socioForm.direccion}
+                      onChange={(e) => setSocioForm({ ...socioForm, direccion: e.target.value })}
+                      className="input-field"
+                      placeholder="Calle, número, localidad"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="label-field">Presentación / Observaciones (opcional)</label>
+                    <textarea
+                      rows={2}
+                      value={socioForm.motivo}
+                      onChange={(e) => setSocioForm({ ...socioForm, motivo: e.target.value })}
+                      className="input-field"
+                      placeholder="Cuéntanos brevemente tu interés en formar parte de CasinoEspaña..."
+                    />
+                  </div>
+                  <div className="sm:col-span-2 flex justify-end pt-2">
+                    <button
+                      type="submit"
+                      disabled={sendingSolicitud}
+                      className="btn-primary rounded-full px-6 py-3"
+                    >
+                      <UserPlus className="h-4 w-4" />
+                      {sendingSolicitud ? 'Enviando solicitud...' : 'Enviar solicitud de alta'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Pie de página / Contacto */}
+      {/* Pie de página */}
       <footer id="contacto" className="bg-forest-950 text-earth-100">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-3 lg:px-8">
           <div className="flex items-start gap-3">
@@ -915,7 +928,7 @@ export function PublicHomePage() {
           <div className="flex flex-col items-start justify-between gap-4 md:items-end">
             <Link
               to={isAuthenticated ? '/panel' : '/login'}
-              className="rounded-xl border border-forest-700 px-4 py-2 text-xs font-semibold text-earth-100 transition hover:bg-forest-900"
+              className="rounded-full border border-forest-700 px-4 py-2 text-xs font-semibold text-earth-100 transition hover:bg-forest-900"
             >
               {isAuthenticated ? 'Acceder al Panel Interno' : 'Acceso Socios y Junta'}
             </Link>
