@@ -466,42 +466,57 @@ export function PublicHomePage() {
             )}
           </div>
 
-          {/* Pestañas de capítulos */}
-          <div
-            className="mb-6 flex flex-wrap gap-2 border-b border-forest-800 pb-4"
-            role="tablist"
-            aria-label="Etapas de la historia"
-          >
-            {webContenido.capitulosHistoria.map((cap, idx) => {
-              const active = idx === safeHistoriaIdx;
-              return (
-                <button
-                  key={cap.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setActiveHistoriaIdx(idx)}
-                  className={`tag-float rounded-full px-4 py-2 text-xs font-semibold transition sm:text-sm ${
-                    active
-                      ? 'bg-earth-400 text-forest-950 shadow-sm'
-                      : 'border border-forest-700 bg-forest-900/60 text-earth-100 hover:bg-forest-800'
-                  }`}
-                >
-                  {String(idx + 1).padStart(2, '0')} · {cap.pestana}
-                </button>
-              );
-            })}
+          {/* Pestañas de capítulos + barra de progreso temporal */}
+          <div className="mb-6 space-y-3">
+            <div
+              className="flex flex-wrap gap-2"
+              role="tablist"
+              aria-label="Etapas de la historia"
+            >
+              {webContenido.capitulosHistoria.map((cap, idx) => {
+                const active = idx === safeHistoriaIdx;
+                return (
+                  <button
+                    key={cap.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveHistoriaIdx(idx)}
+                    className={`tag-float rounded-full px-4 py-2 text-xs font-semibold transition-all duration-300 sm:text-sm ${
+                      active
+                        ? 'scale-[1.03] bg-earth-400 text-forest-950 shadow-md ring-2 ring-earth-300/50'
+                        : 'border border-forest-700 bg-forest-900/60 text-earth-100 hover:border-earth-400/50 hover:bg-forest-800'
+                    }`}
+                  >
+                    {String(idx + 1).padStart(2, '0')} · {cap.pestana}
+                  </button>
+                );
+              })}
+            </div>
+            {webContenido.capitulosHistoria.length > 1 && (
+              <div className="h-1 w-full overflow-hidden rounded-full bg-forest-800">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-earth-400 to-earth-200 transition-all duration-500 ease-out"
+                  style={{
+                    width: `${((safeHistoriaIdx + 1) / webContenido.capitulosHistoria.length) * 100}%`,
+                  }}
+                />
+              </div>
+            )}
           </div>
 
           {activeCap && (
-            <div className="overflow-hidden rounded-2xl border border-forest-800 bg-forest-900/60 shadow-2xl">
+            <div
+              key={activeCap.id}
+              className="animate-historia-enter overflow-hidden rounded-2xl border border-forest-800 bg-forest-900/60 shadow-2xl"
+            >
               <div className="grid lg:grid-cols-12">
                 {activeCap.imagenUrl && (
-                  <div className="relative bg-forest-950 lg:col-span-5">
+                  <div className="group relative overflow-hidden bg-forest-950 lg:col-span-5">
                     <img
                       src={activeCap.imagenUrl}
                       alt={activeCap.titulo}
-                      className="h-72 w-full object-cover lg:h-full"
+                      className="animate-historia-image h-72 w-full object-cover transition duration-700 group-hover:scale-105 lg:h-full"
                     />
                     {activeCap.pieFoto && (
                       <p className="bg-forest-950/90 px-4 py-2.5 text-xs text-earth-200">
