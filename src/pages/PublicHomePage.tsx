@@ -29,7 +29,14 @@ import type {
   PilarIcono,
   WebContenido,
 } from '../types/domain';
-import { formatCurrency, formatDate, formatDateTime, Modal, StatusBadge } from '../components/ui';
+import {
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+  isUpcomingOrOngoing,
+  Modal,
+  StatusBadge,
+} from '../components/ui';
 
 function renderPilarIcon(icono: PilarIcono) {
   switch (icono) {
@@ -171,10 +178,10 @@ export function PublicHomePage() {
     const u1 = subscribeCollection<EventoCalendario>(
       'calendario',
       (items) => {
-        const sorted = [...items].sort((a, b) =>
-          (a.fechaInicio || '').localeCompare(b.fechaInicio || '')
-        );
-        setEventos(sorted);
+        const upcoming = items
+          .filter((ev) => isUpcomingOrOngoing(ev.fechaInicio, ev.fechaFin))
+          .sort((a, b) => (a.fechaInicio || '').localeCompare(b.fechaInicio || ''));
+        setEventos(upcoming);
       },
       undefined,
       [where('visibilidad', '==', 'socios')]
@@ -183,10 +190,10 @@ export function PublicHomePage() {
     const u2 = subscribeCollection<Actividad>(
       'actividades',
       (items) => {
-        const sorted = [...items].sort((a, b) =>
-          (a.fechaInicio || '').localeCompare(b.fechaInicio || '')
-        );
-        setActividades(sorted);
+        const upcoming = items
+          .filter((act) => isUpcomingOrOngoing(act.fechaInicio, act.fechaFin))
+          .sort((a, b) => (a.fechaInicio || '').localeCompare(b.fechaInicio || ''));
+        setActividades(upcoming);
       },
       undefined,
       [where('estado', '==', 'publicada')]
