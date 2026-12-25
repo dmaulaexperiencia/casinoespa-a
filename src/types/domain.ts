@@ -263,6 +263,14 @@ export interface CapituloHistoria {
   pieFoto?: string;
 }
 
+export interface ActividadDiaria {
+  id: string;
+  titulo: string;
+  detalle: string;
+  horario: string;
+  activa: boolean;
+}
+
 export interface WebContenido {
   id: string;
   nuestraCasaEyebrow: string;
@@ -272,6 +280,8 @@ export interface WebContenido {
   historiaTitulo: string;
   historiaSubtitulo: string;
   capitulosHistoria: CapituloHistoria[];
+  horarioGeneralDiario?: string;
+  actividadesDiarias?: ActividadDiaria[];
   updatedAt?: string;
 }
 

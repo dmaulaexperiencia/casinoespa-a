@@ -62,4 +62,35 @@ export const DEFAULT_WEB_CONTENIDO: Omit<WebContenido, 'id'> = {
       pieFoto: 'Escudo oficial del Centro Cultural Casino España.',
     },
   ],
+  horarioGeneralDiario: '09:30 – 22:30',
+  actividadesDiarias: [
+    {
+      id: 'diaria-1',
+      titulo: 'Salón de Billar',
+      detalle: 'Partidas diarias entre socios en nuestra mesa reglamentaria.',
+      horario: 'Diario · 09:30 – 22:30',
+      activa: true,
+    },
+    {
+      id: 'diaria-2',
+      titulo: 'Dominó y Juegos de Salón',
+      detalle: 'Mesas tradicionales de dominó, cartas y juegos de sobremesa.',
+      horario: 'Tardes · 16:00 – 21:30',
+      activa: true,
+    },
+    {
+      id: 'diaria-3',
+      titulo: 'Ajedrez y Biblioteca',
+      detalle: 'Tableros permanentes, prensa del día y fondo de lectura.',
+      horario: 'Diario · 09:30 – 22:30',
+      activa: true,
+    },
+    {
+      id: 'diaria-4',
+      titulo: 'Tertulia y Convivencia',
+      detalle: 'Punto de encuentro social en los salones de azulejos.',
+      horario: 'Diario · 09:30 – 22:30',
+      activa: true,
+    },
+  ],
 };

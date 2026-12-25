@@ -5,7 +5,13 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { setDocumentWithId } from '../services/firestoreService';
 import { DEFAULT_WEB_CONTENIDO } from '../data/defaultWebContent';
-import type { CapituloHistoria, PilarIcono, PilarWeb, WebContenido } from '../types/domain';
+import type {
+  ActividadDiaria,
+  CapituloHistoria,
+  PilarIcono,
+  PilarWeb,
+  WebContenido,
+} from '../types/domain';
 import { PageHeader } from '../components/ui';
 
 function compressImageToDataUrl(file: File, maxDimension = 1280, quality = 0.8): Promise<string> {
@@ -75,6 +81,12 @@ export function WebContenidoAdminPage() {
             Array.isArray(data.capitulosHistoria) && data.capitulosHistoria.length > 0
               ? data.capitulosHistoria
               : DEFAULT_WEB_CONTENIDO.capitulosHistoria,
+          horarioGeneralDiario:
+            data.horarioGeneralDiario ?? DEFAULT_WEB_CONTENIDO.horarioGeneralDiario,
+          actividadesDiarias:
+            Array.isArray(data.actividadesDiarias)
+              ? data.actividadesDiarias
+              : DEFAULT_WEB_CONTENIDO.actividadesDiarias,
         });
       }
     });
@@ -149,6 +161,37 @@ export function WebContenidoAdminPage() {
     if (!file) return;
     const dataUrl = await compressImageToDataUrl(file);
     updateCapitulo(index, { imagenUrl: dataUrl });
+  };
+
+  const updateActividadDiaria = (index: number, patch: Partial<ActividadDiaria>) => {
+    setForm((prev) => {
+      const list = [...(prev.actividadesDiarias || [])];
+      list[index] = { ...list[index], ...patch };
+      return { ...prev, actividadesDiarias: list };
+    });
+  };
+
+  const addActividadDiaria = () => {
+    setForm((prev) => ({
+      ...prev,
+      actividadesDiarias: [
+        ...(prev.actividadesDiarias || []),
+        {
+          id: `diaria-${Date.now()}`,
+          titulo: 'Nueva actividad diaria',
+          detalle: 'Descripción breve de la actividad en nuestros salones.',
+          horario: 'Diario · 09:30 – 22:30',
+          activa: true,
+        },
+      ],
+    }));
+  };
+
+  const removeActividadDiaria = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      actividadesDiarias: (prev.actividadesDiarias || []).filter((_, i) => i !== index),
+    }));
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -473,6 +516,106 @@ export function WebContenidoAdminPage() {
                       className="input-field text-xs"
                     />
                   </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Sección 3: Actividades Lúdicas Diarias */}
+        <section className="card-elegant p-6">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-earth-200 pb-4">
+            <div>
+              <h2 className="font-display text-2xl font-semibold text-forest-950">
+                3. Actividades Lúdicas Diarias Permanentes
+              </h2>
+              <p className="text-xs text-earth-700">
+                Se muestran en la sección Agenda cuando no hay eventos extraordinarios y en la franja inferior permanente
+              </p>
+            </div>
+            {editable && (
+              <button
+                type="button"
+                onClick={addActividadDiaria}
+                className="btn-secondary py-1.5 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Añadir actividad diaria
+              </button>
+            )}
+          </div>
+
+          <div className="mb-5 max-w-xs">
+            <label className="label-field">Horario general de apertura</label>
+            <input
+              disabled={!editable}
+              value={form.horarioGeneralDiario || ''}
+              onChange={(e) => setForm({ ...form, horarioGeneralDiario: e.target.value })}
+              placeholder="09:30 – 22:30"
+              className="input-field"
+            />
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {(form.actividadesDiarias || []).map((act, idx) => (
+              <div
+                key={act.id}
+                className="space-y-3 rounded-2xl border border-earth-200 bg-earth-50/70 p-4"
+              >
+                <div className="flex items-center justify-between">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-forest-900">
+                    <input
+                      type="checkbox"
+                      disabled={!editable}
+                      checked={act.activa}
+                      onChange={(e) => updateActividadDiaria(idx, { activa: e.target.checked })}
+                      className="h-4 w-4 rounded border-earth-300 text-forest-700"
+                    />
+                    Visible en la web
+                  </label>
+                  {editable && (
+                    <button
+                      type="button"
+                      onClick={() => removeActividadDiaria(idx)}
+                      className="rounded-lg p-1 text-earth-700 hover:bg-red-50 hover:text-red-700"
+                      title="Eliminar actividad diaria"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="label-field">Título</label>
+                    <input
+                      disabled={!editable}
+                      required
+                      value={act.titulo}
+                      onChange={(e) => updateActividadDiaria(idx, { titulo: e.target.value })}
+                      className="input-field"
+                    />
+                  </div>
+                  <div>
+                    <label className="label-field">Horario</label>
+                    <input
+                      disabled={!editable}
+                      required
+                      value={act.horario}
+                      onChange={(e) => updateActividadDiaria(idx, { horario: e.target.value })}
+                      className="input-field"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="label-field">Descripción</label>
+                  <textarea
+                    disabled={!editable}
+                    required
+                    rows={2}
+                    value={act.detalle}
+                    onChange={(e) => updateActividadDiaria(idx, { detalle: e.target.value })}
+                    className="input-field"
+                  />
                 </div>
               </div>
             ))}

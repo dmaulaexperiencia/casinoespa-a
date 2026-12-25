@@ -240,6 +240,12 @@ export function PublicHomePage() {
                 Array.isArray(data.capitulosHistoria) && data.capitulosHistoria.length > 0
                   ? data.capitulosHistoria
                   : DEFAULT_WEB_CONTENIDO.capitulosHistoria,
+              horarioGeneralDiario:
+                data.horarioGeneralDiario ?? DEFAULT_WEB_CONTENIDO.horarioGeneralDiario,
+              actividadesDiarias:
+                Array.isArray(data.actividadesDiarias)
+                  ? data.actividadesDiarias
+                  : DEFAULT_WEB_CONTENIDO.actividadesDiarias,
             });
           }
         })
@@ -258,6 +264,8 @@ export function PublicHomePage() {
     Math.max(0, webContenido.capitulosHistoria.length - 1)
   );
   const activeCap = webContenido.capitulosHistoria[safeHistoriaIdx];
+  const actividadesDiariasActivas = (webContenido.actividadesDiarias || []).filter((a) => a.activa);
+  const horarioGeneral = webContenido.horarioGeneralDiario || '09:30 – 22:30';
 
   return (
     <div className="min-h-screen bg-[#f6f1e7] text-forest-950">
@@ -585,53 +593,34 @@ export function PublicHomePage() {
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-forest-100 px-3 py-1 text-xs font-semibold text-forest-800">
                 <Clock className="h-3.5 w-3.5" />
-                Todos los días · 09:30 – 22:30
+                Todos los días · {horarioGeneral}
               </span>
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                {
-                  titulo: 'Salón de Billar',
-                  detalle: 'Partidas diarias entre socios en nuestra mesa reglamentaria.',
-                  horario: 'Diario · 09:30 – 22:30',
-                },
-                {
-                  titulo: 'Dominó y Juegos de Salón',
-                  detalle: 'Mesas tradicionales de dominó, cartas y juegos de sobremesa.',
-                  horario: 'Tardes · 16:00 – 21:30',
-                },
-                {
-                  titulo: 'Ajedrez y Biblioteca',
-                  detalle: 'Tableros permanentes, prensa del día y fondo de lectura.',
-                  horario: 'Diario · 09:30 – 22:30',
-                },
-                {
-                  titulo: 'Tertulia y Convivencia',
-                  detalle: 'Punto de encuentro social en los salones de azulejos.',
-                  horario: 'Diario · 09:30 – 22:30',
-                },
-              ].map((item) => (
-                <div
-                  key={item.titulo}
-                  className="card-hover-lift flex flex-col justify-between rounded-2xl border border-earth-300/70 bg-white p-5 shadow-sm"
-                >
-                  <div>
-                    <span className="rounded-full bg-earth-100 px-2.5 py-0.5 text-[11px] font-semibold text-earth-800">
-                      Actividad diaria
-                    </span>
-                    <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
-                      {item.titulo}
-                    </h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-earth-800">{item.detalle}</p>
+            {actividadesDiariasActivas.length > 0 && (
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {actividadesDiariasActivas.map((item) => (
+                  <div
+                    key={item.id}
+                    className="card-hover-lift flex flex-col justify-between rounded-2xl border border-earth-300/70 bg-white p-5 shadow-sm"
+                  >
+                    <div>
+                      <span className="rounded-full bg-earth-100 px-2.5 py-0.5 text-[11px] font-semibold text-earth-800">
+                        Actividad diaria
+                      </span>
+                      <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
+                        {item.titulo}
+                      </h3>
+                      <p className="mt-1.5 text-sm leading-relaxed text-earth-800">{item.detalle}</p>
+                    </div>
+                    <p className="mt-4 flex items-center gap-1.5 border-t border-earth-200 pt-3 text-xs font-medium text-forest-800">
+                      <Clock className="h-3.5 w-3.5 text-earth-700" />
+                      {item.horario}
+                    </p>
                   </div>
-                  <p className="mt-4 flex items-center gap-1.5 border-t border-earth-200 pt-3 text-xs font-medium text-forest-800">
-                    <Clock className="h-3.5 w-3.5 text-earth-700" />
-                    {item.horario}
-                  </p>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div className="space-y-8">
@@ -755,21 +744,26 @@ export function PublicHomePage() {
             ))}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-earth-300/70 bg-white/90 px-5 py-4 text-xs sm:text-sm">
-              <div className="flex flex-wrap items-center gap-2 text-forest-900">
-                <span className="rounded-full bg-forest-900 px-2.5 py-0.5 text-[11px] font-semibold text-earth-100">
-                  Todos los días
-                </span>
-                <span>
-                  Además, nuestros salones mantienen actividad lúdica diaria: <strong>Billar</strong>,{' '}
-                  <strong>Dominó</strong>, <strong>Ajedrez</strong> y <strong>Biblioteca</strong>.
+            {actividadesDiariasActivas.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-earth-300/70 bg-white/90 px-5 py-4 text-xs sm:text-sm">
+                <div className="flex flex-wrap items-center gap-2 text-forest-900">
+                  <span className="rounded-full bg-forest-900 px-2.5 py-0.5 text-[11px] font-semibold text-earth-100">
+                    Todos los días
+                  </span>
+                  <span>
+                    Además, nuestros salones mantienen actividad lúdica diaria:{' '}
+                    <strong>
+                      {actividadesDiariasActivas.map((a) => a.titulo).join(' · ')}
+                    </strong>
+                    .
+                  </span>
+                </div>
+                <span className="flex items-center gap-1.5 font-semibold text-earth-800">
+                  <Clock className="h-4 w-4 text-forest-700" />
+                  {horarioGeneral}
                 </span>
               </div>
-              <span className="flex items-center gap-1.5 font-semibold text-earth-800">
-                <Clock className="h-4 w-4 text-forest-700" />
-                09:30 – 22:30
-              </span>
-            </div>
+            )}
           </div>
         )}
       </section>
