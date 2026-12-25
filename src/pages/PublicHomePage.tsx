@@ -60,7 +60,7 @@ function renderPilarIcon(icono: PilarIcono) {
 export function PublicHomePage() {
   const { firebaseUser, profile, configured, canWrite } = useAuth();
   const isAuthenticated = Boolean(firebaseUser && profile?.activo);
-  const canInscribirse = !isAuthenticated || canWrite('inscripciones');
+  const canInscribirse = !firebaseUser || canWrite('inscripciones');
 
   const [eventos, setEventos] = useState<EventoCalendario[]>([]);
   const [actividades, setActividades] = useState<Actividad[]>([]);
@@ -112,7 +112,7 @@ export function PublicHomePage() {
       await createDocument('inscripciones', {
         actividadId: inscripcionAct.id,
         actividadTitulo: inscripcionAct.titulo,
-        socioUid: isAuthenticated && firebaseUser ? firebaseUser.uid : 'publico',
+        socioUid: firebaseUser ? firebaseUser.uid : 'publico',
         socioId: isAuthenticated ? profile?.socioId ?? null : null,
         socioNombre: insForm.nombre.trim(),
         contactoEmail: insForm.email.trim(),
@@ -377,9 +377,9 @@ export function PublicHomePage() {
                 <img
                   src="/images/interior-casino.jpg"
                   alt="Salón tradicional del Centro Cultural Casino España"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover brightness-[0.93] contrast-[1.04] saturate-[0.9]"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-forest-950/90 via-forest-950/20 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-forest-950/90 via-forest-950/25 to-earth-950/15" />
                 <div className="absolute bottom-3 left-4 right-4 flex items-center gap-3">
                   <div className="h-11 w-11 shrink-0 rounded-lg bg-earth-50/95 p-1 shadow">
                     <img
