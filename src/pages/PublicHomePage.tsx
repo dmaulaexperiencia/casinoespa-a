@@ -377,9 +377,9 @@ export function PublicHomePage() {
                 <img
                   src="/images/salon-centenario.jpg"
                   alt="Salón tradicional del Centro Cultural Casino España"
-                  className="h-full w-full object-cover brightness-[0.93] contrast-[1.04] saturate-[0.9]"
+                  className="h-full w-full object-cover brightness-[0.96] contrast-[0.88] saturate-[0.88]"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-forest-950/90 via-forest-950/25 to-earth-950/15" />
+                <div className="absolute inset-0 bg-gradient-to-t from-forest-950/80 via-forest-950/15 to-transparent" />
                 <div className="absolute bottom-3 left-4 right-4 flex items-center gap-3">
                   <div className="h-11 w-11 shrink-0 rounded-lg bg-earth-50/95 p-1 shadow">
                     <img
