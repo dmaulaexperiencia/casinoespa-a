@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { doc, onSnapshot } from 'firebase/firestore';
 import {
+  ArrowLeft,
   ArrowRight,
+  Award,
   BookOpen,
   Calendar,
   CheckCircle2,
@@ -15,10 +18,36 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { createDocument, subscribeCollection, where } from '../services/firestoreService';
-import type { Actividad, EventoCalendario, FotoGaleria } from '../types/domain';
+import { DEFAULT_WEB_CONTENIDO } from '../data/defaultWebContent';
+import type {
+  Actividad,
+  EventoCalendario,
+  FotoGaleria,
+  PilarIcono,
+  WebContenido,
+} from '../types/domain';
 import { formatCurrency, formatDate, formatDateTime, Modal, StatusBadge } from '../components/ui';
+
+function renderPilarIcon(icono: PilarIcono) {
+  switch (icono) {
+    case 'users':
+      return <Users className="h-6 w-6" />;
+    case 'book':
+      return <BookOpen className="h-6 w-6" />;
+    case 'award':
+      return <Award className="h-6 w-6" />;
+    case 'calendar':
+      return <Calendar className="h-6 w-6" />;
+    case 'sparkles':
+      return <Sparkles className="h-6 w-6" />;
+    case 'landmark':
+    default:
+      return <Landmark className="h-6 w-6" />;
+  }
+}
 
 export function PublicHomePage() {
   const { firebaseUser, profile, configured } = useAuth();
@@ -27,6 +56,8 @@ export function PublicHomePage() {
   const [eventos, setEventos] = useState<EventoCalendario[]>([]);
   const [actividades, setActividades] = useState<Actividad[]>([]);
   const [fotos, setFotos] = useState<FotoGaleria[]>([]);
+  const [webContenido, setWebContenido] = useState<Omit<WebContenido, 'id'>>(DEFAULT_WEB_CONTENIDO);
+  const [activeHistoriaIdx, setActiveHistoriaIdx] = useState(0);
   const [selectedFoto, setSelectedFoto] = useState<FotoGaleria | null>(null);
   const [inscripcionAct, setInscripcionAct] = useState<Actividad | null>(null);
   const [insForm, setInsForm] = useState({ nombre: '', email: '', telefono: '' });
@@ -144,10 +175,38 @@ export function PublicHomePage() {
       [where('publica', '==', true)]
     );
 
+    const u4 = db
+      ? onSnapshot(doc(db, 'web_contenido', 'principal'), (snap) => {
+          if (snap.exists()) {
+            const data = snap.data() as Partial<WebContenido>;
+            setWebContenido({
+              nuestraCasaEyebrow:
+                data.nuestraCasaEyebrow ?? DEFAULT_WEB_CONTENIDO.nuestraCasaEyebrow,
+              nuestraCasaTitulo:
+                data.nuestraCasaTitulo ?? DEFAULT_WEB_CONTENIDO.nuestraCasaTitulo,
+              pilares:
+                Array.isArray(data.pilares) && data.pilares.length > 0
+                  ? data.pilares
+                  : DEFAULT_WEB_CONTENIDO.pilares,
+              historiaEyebrow:
+                data.historiaEyebrow ?? DEFAULT_WEB_CONTENIDO.historiaEyebrow,
+              historiaTitulo: data.historiaTitulo ?? DEFAULT_WEB_CONTENIDO.historiaTitulo,
+              historiaSubtitulo:
+                data.historiaSubtitulo ?? DEFAULT_WEB_CONTENIDO.historiaSubtitulo,
+              capitulosHistoria:
+                Array.isArray(data.capitulosHistoria) && data.capitulosHistoria.length > 0
+                  ? data.capitulosHistoria
+                  : DEFAULT_WEB_CONTENIDO.capitulosHistoria,
+            });
+          }
+        })
+      : () => {};
+
     return () => {
       u1();
       u2();
       u3();
+      u4();
     };
   }, [configured]);
 
@@ -178,17 +237,17 @@ export function PublicHomePage() {
             <a href="#informacion" className="transition hover:text-earth-700">
               Institución
             </a>
+            <a href="#historia" className="transition hover:text-earth-700">
+              Historia
+            </a>
             <a href="#eventos" className="transition hover:text-earth-700">
-              Calendario de Eventos
+              Eventos
             </a>
             <a href="#galeria" className="transition hover:text-earth-700">
               Galería
             </a>
             <a href="#hacerse-socio" className="transition hover:text-earth-700">
               Hacerse Socio
-            </a>
-            <a href="#contacto" className="transition hover:text-earth-700">
-              Contacto
             </a>
           </nav>
 
@@ -293,56 +352,160 @@ export function PublicHomePage() {
         <div className="azulejo-divider" />
       </section>
 
-      {/* Información Institucional */}
+      {/* Información Institucional (editable desde Admin) */}
       <section id="informacion" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mb-10 max-w-2xl">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-forest-700">
-            Nuestra Casa
+            {webContenido.nuestraCasaEyebrow}
           </p>
           <h2 className="mt-2 font-display text-4xl font-semibold text-forest-950">
-            Historia, espacios y vocación cultural
+            {webContenido.nuestraCasaTitulo}
           </h2>
         </div>
 
         <div className="grid gap-6 md:grid-cols-3">
-          <div className="card-elegant p-6">
-            <div className="mb-4 inline-flex rounded-xl bg-forest-100 p-3 text-forest-800">
-              <Landmark className="h-6 w-6" />
+          {webContenido.pilares.map((pilar, idx) => (
+            <div key={pilar.id} className="card-elegant p-6">
+              <div
+                className={`mb-4 inline-flex rounded-xl p-3 ${
+                  idx % 2 === 0
+                    ? 'bg-forest-100 text-forest-800'
+                    : 'bg-earth-100 text-earth-800'
+                }`}
+              >
+                {renderPilarIcon(pilar.icono)}
+              </div>
+              <h3 className="font-display text-2xl font-semibold text-forest-950">
+                {pilar.titulo}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-earth-800">{pilar.descripcion}</p>
             </div>
-            <h3 className="font-display text-2xl font-semibold text-forest-950">
-              Patrimonio y Tradición
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-earth-800">
-              Punto de encuentro emblemático dedicado al fomento de las humanidades, la música, la
-              convivencia cívica y la conservación de nuestras costumbres.
+          ))}
+        </div>
+      </section>
+
+      {/* Apartado destacado de Historia con pestañas interactivas e imágenes */}
+      <section
+        id="historia"
+        className="border-t border-earth-200/80 bg-gradient-to-b from-earth-100/70 to-earth-50 py-16"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-8 max-w-3xl">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-forest-700">
+              {webContenido.historiaEyebrow}
             </p>
+            <h2 className="mt-2 font-display text-4xl font-semibold text-forest-950 sm:text-5xl">
+              {webContenido.historiaTitulo}
+            </h2>
+            {webContenido.historiaSubtitulo && (
+              <p className="mt-2 text-sm leading-relaxed text-earth-800 sm:text-base">
+                {webContenido.historiaSubtitulo}
+              </p>
+            )}
           </div>
 
-          <div className="card-elegant p-6">
-            <div className="mb-4 inline-flex rounded-xl bg-earth-100 p-3 text-earth-800">
-              <Users className="h-6 w-6" />
-            </div>
-            <h3 className="font-display text-2xl font-semibold text-forest-950">
-              Actividades y Talleres
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-earth-800">
-              Ciclos literarios, campeonatos sociales de salón, catas, excursiones culturales y
-              encuentros intergeneracionales durante todo el año.
-            </p>
+          {/* Barra de pestañas */}
+          <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Etapas de la historia">
+            {webContenido.capitulosHistoria.map((cap, idx) => {
+              const active = idx === Math.min(activeHistoriaIdx, webContenido.capitulosHistoria.length - 1);
+              return (
+                <button
+                  key={cap.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveHistoriaIdx(idx)}
+                  className={`rounded-xl px-4 py-2.5 text-xs font-semibold transition sm:text-sm ${
+                    active
+                      ? 'bg-forest-900 text-earth-50 shadow-sm ring-1 ring-earth-400/30'
+                      : 'border border-earth-300 bg-white text-forest-900 hover:bg-earth-100'
+                  }`}
+                >
+                  {cap.pestana}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="card-elegant p-6">
-            <div className="mb-4 inline-flex rounded-xl bg-forest-100 p-3 text-forest-800">
-              <BookOpen className="h-6 w-6" />
-            </div>
-            <h3 className="font-display text-2xl font-semibold text-forest-950">
-              Transparencia y Gestión
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-earth-800">
-              Los socios disponen de portal privado para consultar actas, inscribirse en
-              actividades y mantenerse al día de la vida asociativa.
-            </p>
-          </div>
+          {/* Contenido del capítulo activo */}
+          {(() => {
+            const safeIdx = Math.min(
+              activeHistoriaIdx,
+              Math.max(0, webContenido.capitulosHistoria.length - 1)
+            );
+            const cap = webContenido.capitulosHistoria[safeIdx];
+            if (!cap) return null;
+            return (
+              <div className="card-elegant overflow-hidden shadow-md">
+                <div className="grid lg:grid-cols-12">
+                  {cap.imagenUrl && (
+                    <div className="relative bg-forest-950 lg:col-span-5">
+                      <img
+                        src={cap.imagenUrl}
+                        alt={cap.titulo}
+                        className="h-72 w-full object-cover lg:h-full"
+                      />
+                      {cap.pieFoto && (
+                        <p className="bg-forest-950/85 px-4 py-2 text-xs text-earth-200">
+                          {cap.pieFoto}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <div
+                    className={`flex flex-col justify-between p-6 sm:p-10 ${
+                      cap.imagenUrl ? 'lg:col-span-7' : 'lg:col-span-12'
+                    }`}
+                  >
+                    <div>
+                      <span className="inline-block rounded-full bg-earth-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-earth-800">
+                        {cap.epoca}
+                      </span>
+                      <h3 className="mt-4 font-display text-3xl font-semibold text-forest-950 sm:text-4xl">
+                        {cap.titulo}
+                      </h3>
+                      <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-earth-900">
+                        {cap.contenido}
+                      </p>
+                    </div>
+
+                    {webContenido.capitulosHistoria.length > 1 && (
+                      <div className="mt-8 flex items-center justify-between border-t border-earth-200 pt-4">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveHistoriaIdx(
+                              (safeIdx - 1 + webContenido.capitulosHistoria.length) %
+                                webContenido.capitulosHistoria.length
+                            )
+                          }
+                          className="btn-secondary py-1.5 text-xs"
+                        >
+                          <ArrowLeft className="h-3.5 w-3.5" />
+                          Anterior
+                        </button>
+                        <span className="text-xs font-medium text-earth-700">
+                          {safeIdx + 1} / {webContenido.capitulosHistoria.length}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveHistoriaIdx(
+                              (safeIdx + 1) % webContenido.capitulosHistoria.length
+                            )
+                          }
+                          className="btn-secondary py-1.5 text-xs"
+                        >
+                          Siguiente
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </section>
 

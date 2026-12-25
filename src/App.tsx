@@ -20,6 +20,7 @@ import { InformesPage } from './pages/InformesPage';
 import { AuditoriaPage } from './pages/AuditoriaPage';
 import { PublicHomePage } from './pages/PublicHomePage';
 import { GaleriaAdminPage } from './pages/GaleriaAdminPage';
+import { WebContenidoAdminPage } from './pages/WebContenidoAdminPage';
 import type { ModuleKey } from './types/domain';
 
 function ProtectedModule({
@@ -121,6 +122,14 @@ function AppRoutes() {
             element={
               <ProtectedModule module="galeria">
                 <GaleriaAdminPage />
+              </ProtectedModule>
+            }
+          />
+          <Route
+            path="/web-contenido"
+            element={
+              <ProtectedModule module="web_contenido">
+                <WebContenidoAdminPage />
               </ProtectedModule>
             }
           />

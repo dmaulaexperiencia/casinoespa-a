@@ -17,7 +17,8 @@ export type ModuleKey =
   | 'documentacion'
   | 'informes'
   | 'auditoria'
-  | 'galeria';
+  | 'galeria'
+  | 'web_contenido';
 
 export interface UserProfile {
   id: string;
@@ -236,6 +237,37 @@ export interface FotoGaleria {
   fechaSubida: string;
   subidoPorUid: string;
   subidoPorNombre: string;
+}
+
+export type PilarIcono = 'landmark' | 'users' | 'book' | 'sparkles' | 'award' | 'calendar';
+
+export interface PilarWeb {
+  id: string;
+  titulo: string;
+  descripcion: string;
+  icono: PilarIcono;
+}
+
+export interface CapituloHistoria {
+  id: string;
+  pestana: string;
+  epoca: string;
+  titulo: string;
+  contenido: string;
+  imagenUrl?: string;
+  pieFoto?: string;
+}
+
+export interface WebContenido {
+  id: string;
+  nuestraCasaEyebrow: string;
+  nuestraCasaTitulo: string;
+  pilares: PilarWeb[];
+  historiaEyebrow: string;
+  historiaTitulo: string;
+  historiaSubtitulo: string;
+  capitulosHistoria: CapituloHistoria[];
+  updatedAt?: string;
 }
 
 export const ROLE_LABELS: Record<Role, string> = {

@@ -43,6 +43,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/actividades', label: 'Actividades', module: 'actividades', icon: Activity, group: 'Social' },
   { to: '/inscripciones', label: 'Inscripciones', module: 'inscripciones', icon: ClipboardCheck, group: 'Social' },
   { to: '/galeria', label: 'Galería Pública', module: 'galeria', icon: Image, group: 'Social' },
+  { to: '/web-contenido', label: 'Contenido Web', module: 'web_contenido', icon: FileText, group: 'Social' },
   { to: '/contabilidad', label: 'Contabilidad', module: 'contabilidad', icon: Landmark, group: 'Economía' },
   { to: '/ingresos', label: 'Ingresos', module: 'ingresos', icon: TrendingUp, group: 'Economía' },
   { to: '/gastos', label: 'Gastos', module: 'gastos', icon: TrendingDown, group: 'Economía' },

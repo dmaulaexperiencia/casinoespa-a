@@ -92,6 +92,11 @@ const MODULE_POLICIES: Record<ModuleKey, ModulePolicy> = {
     write: ['admin', 'secretario'],
     remove: ['admin', 'secretario'],
   },
+  web_contenido: {
+    read: ['admin', 'secretario', 'tesorero', 'socio'],
+    write: ['admin', 'secretario'],
+    remove: ['admin'],
+  },
 };
 
 export function canAccessModule(role: Role | undefined, module: ModuleKey): boolean {
