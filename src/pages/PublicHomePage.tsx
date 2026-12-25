@@ -298,18 +298,18 @@ export function PublicHomePage() {
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-25"
+          className="pointer-events-none absolute -top-24 -bottom-24 inset-x-0 opacity-45"
           style={{
             backgroundImage: "url('/images/salon-billar.jpg')",
             backgroundSize: 'cover',
             backgroundPosition: 'center 42%',
-            transform: `translate3d(0, ${Math.min(scrollY * 0.22, 80)}px, 0) scale(1.08)`,
+            transform: `translate3d(0, ${Math.min(scrollY * 0.38, 120)}px, 0)`,
             willChange: 'transform',
           }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-forest-950/95 via-forest-950/85 to-earth-950/75"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-forest-950/88 via-forest-950/65 to-earth-950/45"
         />
         <div
           aria-hidden="true"
