@@ -81,6 +81,48 @@ export async function sendSolicitudEmailNotification(
   }
 }
 
+export async function sendNuevoRegistroEmailNotification(registro: {
+  displayName: string;
+  email: string;
+  metodo: 'correo' | 'google';
+}): Promise<boolean> {
+  try {
+    const cfg = await loadNotificacionesConfig();
+    if (
+      !cfg.activo ||
+      cfg.destinatarios.length === 0 ||
+      !cfg.emailjsServiceId ||
+      !cfg.emailjsTemplateId ||
+      !cfg.emailjsPublicKey
+    ) {
+      return false;
+    }
+
+    const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        service_id: cfg.emailjsServiceId,
+        template_id: cfg.emailjsTemplateId,
+        user_id: cfg.emailjsPublicKey,
+        template_params: {
+          to_email: cfg.destinatarios.join(', '),
+          nombre: registro.displayName,
+          dni: 'Pendiente de activación',
+          email: registro.email,
+          telefono: `Registro vía ${registro.metodo === 'google' ? 'Google' : 'Correo y contraseña'}`,
+          direccion: 'Área de Socios (/login)',
+          motivo: `Nuevo usuario registrado pendiente de activación y asignación de rol en Usuarios y Roles.`,
+          fecha: new Date().toLocaleString('es-ES'),
+        },
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export function buildMailtoSolicitud(destinatarios: string[], sol: SolicitudAlta): string {
   const to = encodeURIComponent(destinatarios.join(','));
   const subject = encodeURIComponent(`Solicitud de alta de socio: ${sol.nombre} ${sol.apellidos}`);

@@ -13,6 +13,7 @@ import { auth, db, isFirebaseConfigured } from '../lib/firebase';
 import type { ModuleKey, UserProfile } from '../types/domain';
 import { canAccessModule, canDeleteInModule, canWriteModule } from '../lib/permissions';
 import type { AuditActor } from '../services/firestoreService';
+import { sendNuevoRegistroEmailNotification } from '../services/notificationService';
 
 interface AuthContextValue {
   firebaseUser: User | null;
@@ -123,6 +124,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         createdAt: new Date().toISOString(),
       };
       await setDoc(userRef, newProfile);
+      await sendNuevoRegistroEmailNotification({
+        displayName: newProfile.displayName,
+        email: newProfile.email,
+        metodo: 'google',
+      });
     }
   };
 
@@ -139,6 +145,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString(),
     };
     await setDoc(doc(db, 'users', cred.user.uid), newProfile);
+    await sendNuevoRegistroEmailNotification({
+      displayName,
+      email,
+      metodo: 'correo',
+    });
   };
 
   const signOut = async () => {
