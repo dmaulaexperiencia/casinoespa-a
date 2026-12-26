@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Plus, Trash2, UserPlus, XCircle } from 'lucide-react';
+import { BellRing, CheckCircle2, Mail, Plus, Settings, Trash2, UserPlus, XCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   createDocument,
@@ -9,6 +9,14 @@ import {
   updateDocument,
   where,
 } from '../services/firestoreService';
+import {
+  buildMailtoSolicitud,
+  DEFAULT_NOTIFICACIONES_CONFIG,
+  loadNotificacionesConfig,
+  saveNotificacionesConfig,
+  sendSolicitudEmailNotification,
+  type NotificacionesConfig,
+} from '../services/notificationService';
 import type { CategoriaDinamica, Socio, SolicitudAlta } from '../types/domain';
 import { EmptyState, formatDate, Modal, PageHeader, StatusBadge } from '../components/ui';
 
@@ -19,6 +27,11 @@ export function SolicitudesPage() {
   const [solicitudes, setSolicitudes] = useState<SolicitudAlta[]>([]);
   const [categorias, setCategorias] = useState<CategoriaDinamica[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
+  const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const [notifConfig, setNotifConfig] = useState<NotificacionesConfig>(DEFAULT_NOTIFICACIONES_CONFIG);
+  const [destinatariosText, setDestinatariosText] = useState('');
+  const [savingNotif, setSavingNotif] = useState(false);
+
   const [form, setForm] = useState({
     nombre: '',
     apellidos: '',
@@ -40,6 +53,12 @@ export function SolicitudesPage() {
     const u2 = subscribeCollection<CategoriaDinamica>('categorias', (cats) =>
       setCategorias(cats.filter((c) => c.ambito === 'socios' && c.activa))
     );
+    if (isStaff) {
+      loadNotificacionesConfig().then((cfg) => {
+        setNotifConfig(cfg);
+        setDestinatariosText(cfg.destinatarios.join(', '));
+      });
+    }
     return () => {
       u1();
       u2();
@@ -49,21 +68,37 @@ export function SolicitudesPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile || !auditActor) return;
-    await createDocument(
+    const nueva = {
+      ...form,
+      solicitanteUid: profile.uid,
+      estado: 'pendiente' as const,
+      fechaSolicitud: new Date().toISOString(),
+    };
+    await createDocument('solicitudes', nueva, {
+      actor: auditActor,
+      modulo: 'solicitudes',
+      detalle: `Nueva solicitud de alta de ${form.nombre} ${form.apellidos}`,
+    });
+    await sendSolicitudEmailNotification(nueva);
+    setModalOpen(false);
+  };
+
+  const handleMarkAvisado = async (sol: SolicitudAlta) => {
+    if (!auditActor || !isStaff) return;
+    await updateDocument(
       'solicitudes',
+      sol.id,
       {
-        ...form,
-        solicitanteUid: profile.uid,
-        estado: 'pendiente',
-        fechaSolicitud: new Date().toISOString(),
+        estado: 'avisado',
+        revisadoPorUid: auditActor.uid,
+        fechaRevision: new Date().toISOString(),
       },
       {
         actor: auditActor,
         modulo: 'solicitudes',
-        detalle: `Nueva solicitud de alta de ${form.nombre} ${form.apellidos}`,
+        detalle: `Marcada como avisada solicitud de ${sol.nombre} ${sol.apellidos}`,
       }
     );
-    setModalOpen(false);
   };
 
   const handleApprove = async (sol: SolicitudAlta) => {
@@ -142,18 +177,51 @@ export function SolicitudesPage() {
     });
   };
 
+  const handleSaveNotif = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isStaff) return;
+    setSavingNotif(true);
+    try {
+      const destinatarios = destinatariosText
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter((s) => s.includes('@'));
+      const updated: NotificacionesConfig = {
+        ...notifConfig,
+        destinatarios,
+      };
+      await saveNotificacionesConfig(updated);
+      setNotifConfig(updated);
+      setNotifModalOpen(false);
+    } finally {
+      setSavingNotif(false);
+    }
+  };
+
   return (
     <div>
       <PageHeader
         title="Solicitudes de Alta"
-        subtitle="Tramitación y aprobación de nuevas incorporaciones al Casino España"
+        subtitle="Tramitación (Pendiente → Avisado → Aprobada) y avisos por correo"
         actions={
-          canWrite('solicitudes') && (
-            <button type="button" onClick={() => setModalOpen(true)} className="btn-primary">
-              <Plus className="h-4 w-4" />
-              Nueva solicitud
-            </button>
-          )
+          <div className="flex flex-wrap gap-2">
+            {isStaff && (
+              <button
+                type="button"
+                onClick={() => setNotifModalOpen(true)}
+                className="btn-secondary"
+              >
+                <Settings className="h-4 w-4" />
+                Avisos por email ({notifConfig.destinatarios.length})
+              </button>
+            )}
+            {canWrite('solicitudes') && (
+              <button type="button" onClick={() => setModalOpen(true)} className="btn-primary">
+                <Plus className="h-4 w-4" />
+                Nueva solicitud
+              </button>
+            )}
+          </div>
         }
       />
 
@@ -185,11 +253,34 @@ export function SolicitudesPage() {
                 </p>
               )}
 
-              <div className="mt-4 flex items-center justify-between border-t border-earth-200 pt-3 text-xs text-earth-700">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-earth-200 pt-3 text-xs text-earth-700">
                 <span>Solicitado el {formatDate(sol.fechaSolicitud)}</span>
-                <div className="flex items-center gap-2">
-                  {isStaff && sol.estado === 'pendiente' && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {isStaff && (sol.estado === 'pendiente' || sol.estado === 'avisado') && (
                     <>
+                      <a
+                        href={buildMailtoSolicitud(notifConfig.destinatarios, sol)}
+                        onClick={() => {
+                          if (sol.estado === 'pendiente') {
+                            handleMarkAvisado(sol);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-earth-300 bg-earth-50 px-2.5 py-1.5 font-semibold text-forest-900 hover:bg-earth-100"
+                        title="Enviar aviso por correo y marcar como avisado"
+                      >
+                        <Mail className="h-3.5 w-3.5" />
+                        Enviar email
+                      </a>
+                      {sol.estado === 'pendiente' && (
+                        <button
+                          type="button"
+                          onClick={() => handleMarkAvisado(sol)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1.5 font-semibold text-white hover:bg-amber-700"
+                        >
+                          <BellRing className="h-3.5 w-3.5" />
+                          Marcar avisado
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleApprove(sol)}
@@ -225,14 +316,13 @@ export function SolicitudesPage() {
         </div>
       )}
 
+      {/* Modal nueva solicitud */}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Nueva solicitud de alta">
         <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label-field">Nombre</label>
             <input
               required
-              minLength={2}
-              maxLength={80}
               value={form.nombre}
               onChange={(e) => setForm({ ...form, nombre: e.target.value })}
               className="input-field"
@@ -242,8 +332,6 @@ export function SolicitudesPage() {
             <label className="label-field">Apellidos</label>
             <input
               required
-              minLength={2}
-              maxLength={120}
               value={form.apellidos}
               onChange={(e) => setForm({ ...form, apellidos: e.target.value })}
               className="input-field"
@@ -253,8 +341,6 @@ export function SolicitudesPage() {
             <label className="label-field">DNI / NIE</label>
             <input
               required
-              minLength={5}
-              maxLength={20}
               value={form.dni}
               onChange={(e) => setForm({ ...form, dni: e.target.value })}
               className="input-field"
@@ -274,8 +360,6 @@ export function SolicitudesPage() {
             <label className="label-field">Teléfono</label>
             <input
               required
-              minLength={5}
-              maxLength={30}
               value={form.telefono}
               onChange={(e) => setForm({ ...form, telefono: e.target.value })}
               className="input-field"
@@ -300,8 +384,6 @@ export function SolicitudesPage() {
             <label className="label-field">Dirección</label>
             <input
               required
-              minLength={5}
-              maxLength={200}
               value={form.direccion}
               onChange={(e) => setForm({ ...form, direccion: e.target.value })}
               className="input-field"
@@ -311,7 +393,6 @@ export function SolicitudesPage() {
             <label className="label-field">Observaciones / Presentación</label>
             <textarea
               rows={3}
-              maxLength={1000}
               value={form.motivo}
               onChange={(e) => setForm({ ...form, motivo: e.target.value })}
               className="input-field"
@@ -323,6 +404,96 @@ export function SolicitudesPage() {
             </button>
             <button type="submit" className="btn-primary">
               Enviar solicitud
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal configuración de avisos por email */}
+      <Modal
+        open={notifModalOpen}
+        onClose={() => setNotifModalOpen(false)}
+        title="Configurar avisos por correo"
+      >
+        <form onSubmit={handleSaveNotif} className="space-y-4">
+          <div>
+            <label className="label-field">
+              Correos destinatarios (separados por comas)
+            </label>
+            <textarea
+              rows={2}
+              value={destinatariosText}
+              onChange={(e) => setDestinatariosText(e.target.value)}
+              placeholder="secretaria@casinoespana.es, junta@casinoespana.es"
+              className="input-field"
+            />
+            <p className="mt-1 text-xs text-earth-700">
+              Se usarán tanto para el envío automático como para el botón «Enviar email» de cada solicitud.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-earth-200 bg-earth-50 p-4 space-y-3">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-forest-950">
+              <input
+                type="checkbox"
+                checked={notifConfig.activo}
+                onChange={(e) =>
+                  setNotifConfig({ ...notifConfig, activo: e.target.checked })
+                }
+                className="h-4 w-4 rounded border-earth-300 text-forest-700"
+              />
+              Activar envío automático inmediato con EmailJS (gratuito en plan Spark)
+            </label>
+            <p className="text-xs text-earth-700">
+              Si activas esta opción, al enviarse una solicitud desde la web pública se mandará el correo automáticamente sin intervención manual.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="label-field">Service ID</label>
+                <input
+                  value={notifConfig.emailjsServiceId || ''}
+                  onChange={(e) =>
+                    setNotifConfig({ ...notifConfig, emailjsServiceId: e.target.value })
+                  }
+                  placeholder="service_..."
+                  className="input-field text-xs"
+                />
+              </div>
+              <div>
+                <label className="label-field">Template ID</label>
+                <input
+                  value={notifConfig.emailjsTemplateId || ''}
+                  onChange={(e) =>
+                    setNotifConfig({ ...notifConfig, emailjsTemplateId: e.target.value })
+                  }
+                  placeholder="template_..."
+                  className="input-field text-xs"
+                />
+              </div>
+              <div>
+                <label className="label-field">Public Key</label>
+                <input
+                  value={notifConfig.emailjsPublicKey || ''}
+                  onChange={(e) =>
+                    setNotifConfig({ ...notifConfig, emailjsPublicKey: e.target.value })
+                  }
+                  placeholder="public_..."
+                  className="input-field text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setNotifModalOpen(false)}
+              className="btn-secondary"
+            >
+              Cancelar
+            </button>
+            <button type="submit" disabled={savingNotif} className="btn-primary">
+              {savingNotif ? 'Guardando...' : 'Guardar configuración'}
             </button>
           </div>
         </form>

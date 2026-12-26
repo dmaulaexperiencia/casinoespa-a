@@ -133,6 +133,7 @@ const BADGE_STYLES: Record<string, string> = {
   concedida: 'bg-forest-100 text-forest-800 border-forest-200',
   justificada: 'bg-forest-200 text-forest-900 border-forest-300',
   pendiente: 'bg-earth-100 text-earth-800 border-earth-300',
+  avisado: 'bg-amber-50 text-amber-800 border-amber-200',
   en_estudio: 'bg-earth-100 text-earth-800 border-earth-300',
   solicitada: 'bg-earth-200 text-earth-900 border-earth-300',
   lista_espera: 'bg-earth-100 text-earth-800 border-earth-300',

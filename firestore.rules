@@ -258,7 +258,7 @@ service cloud.firestore {
           'direccion', 'categoriaId', 'motivo', 'estado', 'fechaSolicitud',
           'revisadoPorUid', 'fechaRevision', 'observacionesRevision'
         ])
-        && request.resource.data.estado in ['pendiente', 'aprobada', 'rechazada']
+        && request.resource.data.estado in ['pendiente', 'avisado', 'aprobada', 'rechazada']
         && (!hasAnyKey(request.resource.data, ['observacionesRevision'])
           || request.resource.data.observacionesRevision == null
           || isStringUpTo(request.resource.data.observacionesRevision, 1000))
@@ -730,6 +730,23 @@ service cloud.firestore {
           || request.resource.data.metodoPago in ['transferencia', 'efectivo', 'domiciliacion', 'tarjeta'])
         && isOptionalStringUpTo(request.resource.data, 'notas', 500);
       allow delete: if hasAnyRole(['admin', 'tesorero']);
+    }
+
+    // 20. Configuración de avisos por correo para solicitudes de alta
+    match /configuracion/{docId} {
+      allow read: if docId == 'notificaciones' || isActiveUser();
+      allow create, update, delete: if hasAnyRole(['admin', 'secretario'])
+        && hasOnlyKeys(request.resource.data, [
+          'destinatarios', 'activo', 'emailjsServiceId', 'emailjsTemplateId',
+          'emailjsPublicKey', 'updatedAt'
+        ])
+        && request.resource.data.destinatarios is list
+        && request.resource.data.destinatarios.size() <= 20
+        && request.resource.data.activo is bool
+        && isOptionalStringUpTo(request.resource.data, 'emailjsServiceId', 120)
+        && isOptionalStringUpTo(request.resource.data, 'emailjsTemplateId', 120)
+        && isOptionalStringUpTo(request.resource.data, 'emailjsPublicKey', 120)
+        && isOptionalStringUpTo(request.resource.data, 'updatedAt', 40);
     }
 
     // Denegar todo lo demás por defecto

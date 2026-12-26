@@ -22,6 +22,7 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { translateError } from '../lib/errorMessages';
 import { createDocument, subscribeCollection, where } from '../services/firestoreService';
+import { sendSolicitudEmailNotification } from '../services/notificationService';
 import { getNextActiveOccurrence, getPeriodicidadLabel } from '../lib/recurrence';
 import { DEFAULT_WEB_CONTENIDO } from '../data/defaultWebContent';
 import type {
@@ -150,13 +151,15 @@ export function PublicHomePage() {
     setSolicitudError(null);
     setSendingSolicitud(true);
     try {
-      await createDocument('solicitudes', {
+      const nuevaSolicitud = {
         ...socioForm,
         categoriaId: '',
         solicitanteUid: firebaseUser?.uid ?? 'publico',
-        estado: 'pendiente',
+        estado: 'pendiente' as const,
         fechaSolicitud: new Date().toISOString(),
-      });
+      };
+      await createDocument('solicitudes', nuevaSolicitud);
+      await sendSolicitudEmailNotification(nuevaSolicitud);
       setSolicitudEnviada(true);
       setSocioForm({
         nombre: '',

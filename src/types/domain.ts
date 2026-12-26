@@ -64,7 +64,7 @@ export interface SolicitudAlta {
   direccion: string;
   categoriaId: string;
   motivo?: string;
-  estado: 'pendiente' | 'aprobada' | 'rechazada';
+  estado: 'pendiente' | 'avisado' | 'aprobada' | 'rechazada';
   fechaSolicitud: string;
   revisadoPorUid?: string;
   fechaRevision?: string;
