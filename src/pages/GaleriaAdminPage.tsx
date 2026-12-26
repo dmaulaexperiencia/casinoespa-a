@@ -12,6 +12,8 @@ import {
 import type { FotoGaleria } from '../types/domain';
 import { EmptyState, formatDate, Modal, PageHeader } from '../components/ui';
 
+export const MAX_GALERIA_FOTOS = 50;
+
 function compressImageToDataUrl(file: File, maxDimension = 1280, quality = 0.8): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -69,6 +71,12 @@ export function GaleriaAdminPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile || !auditActor) return;
+    if (fotos.length >= MAX_GALERIA_FOTOS) {
+      setError(
+        `Has alcanzado el límite de ${MAX_GALERIA_FOTOS} fotografías en la galería. Elimina alguna antes de subir una nueva.`
+      );
+      return;
+    }
     setError(null);
     setSaving(true);
     try {
@@ -143,20 +151,43 @@ export function GaleriaAdminPage() {
     });
   };
 
+  const limiteAlcanzado = fotos.length >= MAX_GALERIA_FOTOS;
+
   return (
     <div>
       <PageHeader
         title="Galería Fotográfica"
-        subtitle="Administra las fotografías mostradas en la web pública de CasinoEspaña"
+        subtitle={`Administra las fotografías mostradas en la web pública (${fotos.length} / ${MAX_GALERIA_FOTOS} imágenes)`}
         actions={
           canWrite('galeria') && (
-            <button type="button" onClick={() => setModalOpen(true)} className="btn-primary">
+            <button
+              type="button"
+              disabled={limiteAlcanzado}
+              onClick={() => {
+                setError(null);
+                setModalOpen(true);
+              }}
+              className="btn-primary"
+              title={
+                limiteAlcanzado
+                  ? `Límite de ${MAX_GALERIA_FOTOS} fotografías alcanzado`
+                  : 'Subir fotografía'
+              }
+            >
               <Plus className="h-4 w-4" />
               Subir fotografía
             </button>
           )
         }
       />
+
+      {limiteAlcanzado && (
+        <div className="mb-5 rounded-xl border border-earth-300 bg-earth-100 px-4 py-3 text-sm text-forest-950">
+          Has alcanzado el máximo recomendado de <strong>{MAX_GALERIA_FOTOS} fotografías</strong>{' '}
+          para mantener el consumo dentro del plan gratuito. Elimina alguna imagen antigua si
+          deseas subir una nueva.
+        </div>
+      )}
 
       {fotos.length === 0 ? (
         <EmptyState

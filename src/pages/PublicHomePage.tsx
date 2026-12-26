@@ -211,7 +211,7 @@ export function PublicHomePage() {
         const sorted = [...items].sort((a, b) =>
           (b.fechaSubida || '').localeCompare(a.fechaSubida || '')
         );
-        setFotos(sorted);
+        setFotos(sorted.slice(0, 50));
       },
       undefined,
       [where('publica', '==', true)]
