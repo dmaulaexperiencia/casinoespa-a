@@ -289,6 +289,40 @@ export function SociosPage() {
     });
   };
 
+  const handleSeedTarifasBase = async () => {
+    if (!auditActor || !canManageCuotas) return;
+    const base: Array<Omit<TarifaCuota, 'id'>> = [
+      {
+        nombre: 'Cuota General',
+        tipo: 'general',
+        importeMensual: 10,
+        descripcion: 'Cuota ordinaria mensual estándar',
+        activa: true,
+      },
+      {
+        nombre: 'Oferta Bienvenida',
+        tipo: 'bienvenida',
+        importeMensual: 5,
+        descripcion: 'Tarifa promocional de bienvenida para nuevos socios',
+        activa: true,
+      },
+      {
+        nombre: 'Tarifa Grupo / Familiar',
+        tipo: 'grupo',
+        importeMensual: 8,
+        descripcion: 'Descuento mensual para grupos o unidades familiares',
+        activa: true,
+      },
+    ];
+    for (const item of base) {
+      await createDocument('tarifas_cuota', item, {
+        actor: auditActor,
+        modulo: 'socios',
+        detalle: `Creada tarifa base "${item.nombre}" (${formatCurrency(item.importeMensual)}/mes)`,
+      });
+    }
+  };
+
   const handleGenerarCuotasMes = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auditActor || !canManageCuotas) return;
@@ -751,6 +785,11 @@ export function SociosPage() {
                 </option>
               ))}
             </select>
+            {categorias.length === 0 && (
+              <p className="mt-1 text-[11px] text-earth-700">
+                Puedes crear tipos de socio (Numerario, Protector, Juvenil...) en el menú Categorías.
+              </p>
+            )}
           </div>
           <div>
             <label className="label-field">Tarifa / Oferta aplicada</label>
@@ -768,6 +807,11 @@ export function SociosPage() {
                   </option>
                 ))}
             </select>
+            {tarifas.filter((t) => t.activa).length === 0 && (
+              <p className="mt-1 text-[11px] text-earth-700">
+                Aún no hay tarifas creadas. Añádelas en el botón «Tarifas y ofertas».
+              </p>
+            )}
           </div>
           <div>
             <label className="label-field">Cuota mensual (€)</label>
@@ -885,9 +929,19 @@ export function SociosPage() {
           </form>
 
           {tarifas.length === 0 ? (
-            <p className="text-center text-sm text-earth-700">
-              No hay tarifas personalizadas creadas todavía (la cuota base por defecto es 10,00 €/mes).
-            </p>
+            <div className="space-y-3 rounded-2xl border border-dashed border-earth-300 p-5 text-center">
+              <p className="text-sm text-earth-700">
+                No hay tarifas personalizadas creadas todavía (la cuota base por defecto es 10,00 €/mes).
+              </p>
+              <button
+                type="button"
+                onClick={handleSeedTarifasBase}
+                className="btn-secondary py-2 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Cargar tarifas iniciales (General 10 €, Bienvenida 5 €, Grupo 8 €)
+              </button>
+            </div>
           ) : (
             <ul className="divide-y divide-earth-200">
               {tarifas.map((t) => (

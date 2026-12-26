@@ -182,7 +182,7 @@ service cloud.firestore {
       allow read: if hasAnyRole(['admin', 'secretario', 'tesorero'])
         || (isActiveUser() && resource.data.uid == request.auth.uid);
 
-      allow create, update: if hasAnyRole(['admin', 'secretario'])
+      allow create, update: if hasAnyRole(['admin', 'secretario', 'tesorero'])
         && hasOnlyKeys(request.resource.data, [
           'numeroSocio', 'uid', 'nombre', 'apellidos', 'dni', 'email', 'telefono',
           'direccion', 'categoriaId', 'cuotaMensual', 'tarifaId', 'tarifaNombre',
@@ -295,7 +295,7 @@ service cloud.firestore {
     match /calendario/{eventoId} {
       allow read: if resource.data.visibilidad == 'socios'
         || hasAnyRole(['admin', 'secretario', 'tesorero']);
-      allow create, update: if hasAnyRole(['admin', 'secretario'])
+      allow create, update: if hasAnyRole(['admin', 'secretario', 'tesorero'])
         && hasOnlyKeys(request.resource.data, [
           'titulo', 'descripcion', 'fechaInicio', 'fechaFin', 'ubicacion',
           'tipo', 'actividadId', 'visibilidad'
@@ -316,7 +316,7 @@ service cloud.firestore {
       allow read: if resource.data.estado == 'publicada'
         || (isActiveUser()
           && (resource.data.estado != 'borrador' || hasAnyRole(['admin', 'secretario', 'tesorero'])));
-      allow create, update: if hasAnyRole(['admin', 'secretario'])
+      allow create, update: if hasAnyRole(['admin', 'secretario', 'tesorero'])
         && hasOnlyKeys(request.resource.data, [
           'titulo', 'descripcion', 'categoriaId', 'fechaInicio', 'fechaFin', 'ubicacion',
           'aforoMaximo', 'precioSocio', 'precioNoSocio', 'estado', 'accesoInscripcion',
@@ -670,7 +670,7 @@ service cloud.firestore {
     // 17. Contenido editorial de la web pública (Nuestra Casa e Historia)
     match /web_contenido/{docId} {
       allow read: if true;
-      allow create, update: if hasAnyRole(['admin', 'secretario'])
+      allow create, update: if hasAnyRole(['admin', 'secretario', 'tesorero'])
         && hasOnlyKeys(request.resource.data, [
           'id', 'nuestraCasaEyebrow', 'nuestraCasaTitulo', 'pilares',
           'historiaEyebrow', 'historiaTitulo', 'historiaSubtitulo',

@@ -14,7 +14,7 @@ const MODULE_POLICIES: Record<ModuleKey, ModulePolicy> = {
   },
   socios: {
     read: ['admin', 'secretario', 'tesorero'],
-    write: ['admin', 'secretario'],
+    write: ['admin', 'secretario', 'tesorero'],
     remove: ['admin'],
   },
   solicitudes: {

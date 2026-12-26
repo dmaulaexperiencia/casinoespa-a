@@ -81,7 +81,7 @@ describe('Matriz de permisos por rol (RBAC)', () => {
     expect(canWriteModule('socio', 'solicitudes')).toBe(true);
   });
 
-  it('tesorero gestiona módulos económicos pero no usuarios ni edición de socios', () => {
+  it('tesorero gestiona módulos económicos y socios, pero no usuarios', () => {
     const economicModules: ModuleKey[] = [
       'contabilidad',
       'ingresos',
@@ -95,7 +95,7 @@ describe('Matriz de permisos por rol (RBAC)', () => {
     }
 
     expect(canAccessModule('tesorero', 'usuarios')).toBe(false);
-    expect(canWriteModule('tesorero', 'socios')).toBe(false);
+    expect(canWriteModule('tesorero', 'socios')).toBe(true);
     expect(canDeleteInModule('tesorero', 'contabilidad')).toBe(false);
   });
 
