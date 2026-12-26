@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, Mail, ShieldAlert, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { translateError } from '../lib/errorMessages';
 
 export function LoginPage() {
   const { signIn, signInWithGoogle, signUp, configured, firebaseUser, profile, signOut } = useAuth();
@@ -73,7 +74,7 @@ export function LoginPage() {
         await signUp(email.trim(), password, displayName.trim());
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo completar la autenticación.');
+      setError(translateError(err, 'No se pudo completar la autenticación.'));
     } finally {
       setSubmitting(false);
     }
@@ -207,7 +208,7 @@ export function LoginPage() {
               try {
                 await signInWithGoogle();
               } catch (err) {
-                setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión con Google.');
+                setError(translateError(err, 'No se pudo iniciar sesión con Google.'));
               } finally {
                 setSubmitting(false);
               }

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Eye, EyeOff, Image as ImageIcon, Link2, Plus, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { translateError } from '../lib/errorMessages';
 import {
   createDocument,
   orderBy,
@@ -113,7 +114,7 @@ export function GaleriaAdminPage() {
       setImageUrl('');
       setFile(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo guardar la fotografía.');
+      setError(translateError(err, 'No se pudo guardar la fotografía.'));
     } finally {
       setSaving(false);
     }

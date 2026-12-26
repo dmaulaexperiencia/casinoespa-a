@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { formatCurrency, formatDate, isUpcomingOrOngoing, StatCard, StatusBadge } from '../components/ui';
 import { getNextActiveOccurrence } from '../lib/recurrence';
+import { translateError } from '../lib/errorMessages';
 
 describe('Componentes UI y utilidades', () => {
   it('formatea importes en euros correctamente', () => {
@@ -58,5 +59,14 @@ describe('Componentes UI y utilidades', () => {
       now
     );
     expect(next2?.fechaKey).toBe('2027-01-07');
+  });
+
+  it('traduce mensajes de error de Firebase a español', () => {
+    expect(translateError(new Error('Missing or insufficient permissions.'))).toContain(
+      'No tienes permisos suficientes'
+    );
+    expect(translateError({ code: 'auth/invalid-credential', message: 'auth/invalid-credential' })).toContain(
+      'El correo o la contraseña no son correctos'
+    );
   });
 });

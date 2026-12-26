@@ -3,6 +3,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { Plus, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
+import { translateError } from '../lib/errorMessages';
 import { setDocumentWithId } from '../services/firestoreService';
 import { DEFAULT_WEB_CONTENIDO } from '../data/defaultWebContent';
 import type {
@@ -216,7 +217,7 @@ export function WebContenidoAdminPage() {
       );
       setSavedMsg('Cambios publicados correctamente en la web principal.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudieron guardar los cambios.');
+      setError(translateError(err, 'No se pudieron guardar los cambios.'));
     } finally {
       setSaving(false);
     }

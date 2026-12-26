@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
+import { translateError } from '../lib/errorMessages';
 import { createDocument, subscribeCollection, where } from '../services/firestoreService';
 import { getNextActiveOccurrence, getPeriodicidadLabel } from '../lib/recurrence';
 import { DEFAULT_WEB_CONTENIDO } from '../data/defaultWebContent';
@@ -125,7 +126,7 @@ export function PublicHomePage() {
       setInsOk(true);
       setInsForm({ nombre: '', email: '', telefono: '' });
     } catch (err) {
-      setInsError(err instanceof Error ? err.message : 'No se pudo completar la inscripción.');
+      setInsError(translateError(err, 'No se pudo completar la inscripción.'));
     } finally {
       setInsSending(false);
     }
@@ -167,9 +168,7 @@ export function PublicHomePage() {
         motivo: '',
       });
     } catch (err) {
-      setSolicitudError(
-        err instanceof Error ? err.message : 'No se pudo enviar la solicitud. Inténtalo de nuevo.'
-      );
+      setSolicitudError(translateError(err, 'No se pudo enviar la solicitud. Inténtalo de nuevo.'));
     } finally {
       setSendingSolicitud(false);
     }

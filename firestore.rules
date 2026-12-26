@@ -193,10 +193,10 @@ service cloud.firestore {
         && isStringBetween(request.resource.data.email, 5, 254)
         && (!hasAnyKey(request.resource.data, ['numeroSocio'])
           || request.resource.data.numeroSocio == null
-          || isStringBetween(request.resource.data.numeroSocio, 1, 30))
+          || isStringUpTo(request.resource.data.numeroSocio, 30))
         && (!hasAnyKey(request.resource.data, ['dni'])
           || request.resource.data.dni == null
-          || isStringBetween(request.resource.data.dni, 5, 20))
+          || isStringUpTo(request.resource.data.dni, 30))
         && (!hasAnyKey(request.resource.data, ['telefono'])
           || request.resource.data.telefono == null
           || isStringUpTo(request.resource.data.telefono, 30))

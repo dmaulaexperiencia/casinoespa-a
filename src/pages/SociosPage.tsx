@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { translateError } from '../lib/errorMessages';
 import {
   createDocument,
   orderBy,
@@ -235,7 +236,7 @@ export function SociosPage() {
       }
       setModalOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al guardar el socio.');
+      setError(translateError(err, 'No se pudo guardar el socio.'));
     }
   };
 

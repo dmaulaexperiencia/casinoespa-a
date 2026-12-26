@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, FileText, Link2, Plus, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { translateError } from '../lib/errorMessages';
 import { allowedDocumentVisibilities, canViewDocument } from '../lib/permissions';
 import {
   createDocument,
@@ -147,7 +148,7 @@ export function DocumentacionPage() {
       setExternalUrl('');
       setFile(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al guardar el documento.');
+      setError(translateError(err, 'Error al guardar el documento.'));
     } finally {
       setUploading(false);
     }
