@@ -45,6 +45,8 @@ export interface Socio {
   direccion: string;
   categoriaId: string;
   cuotaMensual: number;
+  tarifaId?: string;
+  tarifaNombre?: string;
   estado: 'activo' | 'inactivo' | 'baja';
   fechaAlta: string;
   iban?: string;
@@ -283,6 +285,30 @@ export interface WebContenido {
   horarioGeneralDiario?: string;
   actividadesDiarias?: ActividadDiaria[];
   updatedAt?: string;
+}
+
+export interface TarifaCuota {
+  id: string;
+  nombre: string;
+  tipo: 'general' | 'bienvenida' | 'grupo' | 'especial';
+  importeMensual: number;
+  descripcion?: string;
+  activa: boolean;
+}
+
+export interface CuotaSocio {
+  id: string;
+  socioId: string;
+  socioNombre: string;
+  numeroSocio: string;
+  periodo: string; // YYYY-MM
+  importe: number;
+  tarifaNombre?: string;
+  estado: 'pendiente' | 'pagada';
+  fechaEmision: string;
+  fechaPago?: string;
+  metodoPago?: 'transferencia' | 'efectivo' | 'domiciliacion' | 'tarjeta';
+  notas?: string;
 }
 
 export const ROLE_LABELS: Record<Role, string> = {

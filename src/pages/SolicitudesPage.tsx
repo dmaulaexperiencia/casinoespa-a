@@ -81,7 +81,7 @@ export function SolicitudesPage() {
       telefono: sol.telefono,
       direccion: sol.direccion,
       categoriaId: sol.categoriaId,
-      cuotaMensual: 25,
+      cuotaMensual: 10,
       estado: 'activo',
       fechaAlta: new Date().toISOString().slice(0, 10),
     };

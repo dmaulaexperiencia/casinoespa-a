@@ -185,7 +185,8 @@ service cloud.firestore {
       allow create, update: if hasAnyRole(['admin', 'secretario'])
         && hasOnlyKeys(request.resource.data, [
           'numeroSocio', 'uid', 'nombre', 'apellidos', 'dni', 'email', 'telefono',
-          'direccion', 'categoriaId', 'cuotaMensual', 'estado', 'fechaAlta', 'iban', 'notas'
+          'direccion', 'categoriaId', 'cuotaMensual', 'tarifaId', 'tarifaNombre',
+          'estado', 'fechaAlta', 'iban', 'notas'
         ])
         && isStringBetween(request.resource.data.nombre, 1, 120)
         && isStringBetween(request.resource.data.apellidos, 1, 120)
@@ -207,6 +208,8 @@ service cloud.firestore {
           || isStringUpTo(request.resource.data.categoriaId, 128))
         && (!hasAnyKey(request.resource.data, ['cuotaMensual'])
           || isPositiveNumber(request.resource.data.cuotaMensual))
+        && isOptionalStringUpTo(request.resource.data, 'tarifaId', 128)
+        && isOptionalStringUpTo(request.resource.data, 'tarifaNombre', 120)
         && (!hasAnyKey(request.resource.data, ['estado'])
           || request.resource.data.estado in ['activo', 'inactivo', 'baja'])
         && (!hasAnyKey(request.resource.data, ['fechaAlta'])
@@ -687,6 +690,46 @@ service cloud.firestore {
         && isOptionalListUpTo(request.resource.data, 'actividadesDiarias', 24)
         && isOptionalStringUpTo(request.resource.data, 'updatedAt', 40);
       allow delete: if isAdmin();
+    }
+
+    // 18. Tarifas y ofertas de cuota de socios
+    match /tarifas_cuota/{tarifaId} {
+      allow read: if hasAnyRole(['admin', 'secretario', 'tesorero', 'socio']);
+      allow create, update: if hasAnyRole(['admin', 'secretario', 'tesorero'])
+        && hasOnlyKeys(request.resource.data, [
+          'nombre', 'tipo', 'importeMensual', 'descripcion', 'activa'
+        ])
+        && isStringBetween(request.resource.data.nombre, 1, 120)
+        && request.resource.data.tipo in ['general', 'bienvenida', 'grupo', 'especial']
+        && isPositiveNumber(request.resource.data.importeMensual)
+        && isOptionalStringUpTo(request.resource.data, 'descripcion', 500)
+        && request.resource.data.activa is bool;
+      allow delete: if isAdmin();
+    }
+
+    // 19. Cuotas mensuales, pagos y adeudos de socios
+    match /cuotas/{cuotaId} {
+      allow read: if hasAnyRole(['admin', 'secretario', 'tesorero'])
+        || (isActiveUser() && resource.data.socioId == userData().socioId);
+      allow create, update: if hasAnyRole(['admin', 'secretario', 'tesorero'])
+        && hasOnlyKeys(request.resource.data, [
+          'socioId', 'socioNombre', 'numeroSocio', 'periodo', 'importe',
+          'tarifaNombre', 'estado', 'fechaEmision', 'fechaPago', 'metodoPago', 'notas'
+        ])
+        && isStringBetween(request.resource.data.socioId, 1, 128)
+        && isStringBetween(request.resource.data.socioNombre, 1, 200)
+        && isStringUpTo(request.resource.data.numeroSocio, 40)
+        && isStringBetween(request.resource.data.periodo, 4, 20)
+        && isPositiveNumber(request.resource.data.importe)
+        && isOptionalStringUpTo(request.resource.data, 'tarifaNombre', 120)
+        && request.resource.data.estado in ['pendiente', 'pagada']
+        && isStringUpTo(request.resource.data.fechaEmision, 40)
+        && isOptionalStringUpTo(request.resource.data, 'fechaPago', 40)
+        && (!hasAnyKey(request.resource.data, ['metodoPago'])
+          || request.resource.data.metodoPago == null
+          || request.resource.data.metodoPago in ['transferencia', 'efectivo', 'domiciliacion', 'tarjeta'])
+        && isOptionalStringUpTo(request.resource.data, 'notas', 500);
+      allow delete: if hasAnyRole(['admin', 'tesorero']);
     }
 
     // Denegar todo lo demás por defecto
