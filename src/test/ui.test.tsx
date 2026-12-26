@@ -7,8 +7,9 @@ import { translateError } from '../lib/errorMessages';
 describe('Componentes UI y utilidades', () => {
   it('formatea importes en euros correctamente', () => {
     const formatted = formatCurrency(1250.5);
-    expect(formatted).toContain('1250,50');
+    expect(formatted).toContain('1.250,50');
     expect(formatted).toContain('€');
+    expect(formatCurrency(9000)).toContain('9.000,00');
   });
 
   it('formatea fechas ISO, Timestamp de Firestore y maneja valores vacíos', () => {

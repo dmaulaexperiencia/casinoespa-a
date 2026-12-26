@@ -5,6 +5,7 @@ export function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('es-ES', {
     style: 'currency',
     currency: 'EUR',
+    useGrouping: 'always' as unknown as boolean,
   }).format(amount || 0);
 }
 
