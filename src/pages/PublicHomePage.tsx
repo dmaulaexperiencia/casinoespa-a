@@ -625,20 +625,143 @@ export function PublicHomePage() {
           </Link>
         </div>
 
-        {eventos.length === 0 && actividades.length === 0 ? (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-earth-300/70 bg-white/80 px-5 py-3.5 text-sm text-forest-900">
-              <span className="font-medium">
-                No hay eventos extraordinarios programados próximamente — nuestros salones mantienen
-                su actividad lúdica diaria habitual:
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-forest-100 px-3 py-1 text-xs font-semibold text-forest-800">
-                <Clock className="h-3.5 w-3.5" />
-                Todos los días · {horarioGeneral}
-              </span>
-            </div>
+        <div className="space-y-10">
+          {(eventos.length > 0 || actividades.length > 0) && (
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {actividades.map((act) => {
+                const soloSocios = act.accesoInscripcion === 'socios';
+                const periodicidadLabel = getPeriodicidadLabel(act);
+                return (
+                  <article
+                    key={`act-${act.id}`}
+                    className="card-hover-lift reveal-on-scroll flex flex-col justify-between overflow-hidden rounded-2xl border border-earth-300/70 bg-white shadow-sm"
+                  >
+                    <div>
+                      {act.imagenUrl && (
+                        <div className="aspect-[16/9] w-full overflow-hidden bg-earth-100">
+                          <img
+                            src={act.imagenUrl}
+                            alt={act.titulo}
+                            className="h-full w-full object-cover transition duration-500 hover:scale-105"
+                          />
+                        </div>
+                      )}
+                      <div className="p-6">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`tag-float rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                soloSocios
+                                  ? 'bg-forest-900 text-earth-100'
+                                  : 'bg-forest-100 text-forest-900'
+                              }`}
+                            >
+                              {soloSocios ? 'Reservada a socios' : 'Abierta a todos'}
+                            </span>
+                            {periodicidadLabel && (
+                              <span className="rounded-full bg-earth-100 px-2.5 py-0.5 text-[11px] font-semibold text-earth-800">
+                                {periodicidadLabel}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-xs font-semibold text-earth-700">
+                            {formatDateTime(act.fechaInicio)}
+                          </span>
+                        </div>
+                        <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
+                          {act.titulo}
+                        </h3>
+                        <p className="mt-2 text-sm leading-relaxed text-earth-800">
+                          {act.descripcion}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="space-y-3 border-t border-earth-200 px-6 py-4">
+                      <div className="flex items-center justify-between text-xs font-medium text-forest-800">
+                        <span className="flex items-center gap-1.5">
+                          <MapPin className="h-3.5 w-3.5 text-earth-700" />
+                          {act.ubicacion}
+                        </span>
+                        <span className="font-semibold text-forest-900">
+                          {act.precioSocio === 0 ? 'Gratuita' : formatCurrency(act.precioSocio)}
+                        </span>
+                      </div>
+                      {soloSocios ? (
+                        <Link
+                          to={isAuthenticated ? '/actividades' : '/login'}
+                          className="btn-secondary w-full rounded-full py-2 text-xs"
+                        >
+                          {isAuthenticated
+                            ? 'Apuntarse en Área de Socios'
+                            : 'Solo socios · Iniciar sesión'}
+                        </Link>
+                      ) : !canInscribirse ? (
+                        <span className="block rounded-full border border-earth-300 bg-earth-50 px-4 py-2 text-center text-xs font-semibold text-earth-700">
+                          Inscripción no disponible para tu rol
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setInsOk(false);
+                            setInsError(null);
+                            setInsForm({
+                              nombre: profile?.displayName || '',
+                              email: profile?.email || '',
+                              telefono: profile?.telefono || '',
+                            });
+                            setInscripcionAct(act);
+                          }}
+                          className="btn-primary w-full rounded-full py-2 text-xs"
+                        >
+                          Apuntarse a la actividad
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
 
-            {actividadesDiariasActivas.length > 0 && (
+              {eventos.map((ev) => (
+                <article
+                  key={`ev-${ev.id}`}
+                  className="card-hover-lift reveal-on-scroll flex flex-col justify-between rounded-2xl border border-earth-300/70 bg-white p-6 shadow-sm"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <StatusBadge status={ev.tipo} />
+                      <span className="text-xs font-semibold text-earth-700">
+                        {formatDateTime(ev.fechaInicio)}
+                      </span>
+                    </div>
+                    <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
+                      {ev.titulo}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-earth-800">{ev.descripcion}</p>
+                  </div>
+                  <p className="mt-4 flex items-center gap-1.5 border-t border-earth-200 pt-3 text-xs font-medium text-forest-800">
+                    <MapPin className="h-3.5 w-3.5 text-earth-700" />
+                    {ev.ubicacion}
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+
+          {actividadesDiariasActivas.length > 0 && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-earth-300/70 bg-white/80 px-5 py-3.5 text-sm text-forest-900">
+                <span className="font-medium">
+                  {eventos.length === 0 && actividades.length === 0
+                    ? 'No hay eventos extraordinarios programados próximamente — nuestros salones mantienen su actividad lúdica diaria habitual:'
+                    : 'Actividades lúdicas diarias permanentes en nuestros salones:'}
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-forest-100 px-3 py-1 text-xs font-semibold text-forest-800">
+                  <Clock className="h-3.5 w-3.5" />
+                  Todos los días · {horarioGeneral}
+                </span>
+              </div>
+
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 {actividadesDiariasActivas.map((item) => (
                   <div
@@ -661,152 +784,9 @@ export function PublicHomePage() {
                   </div>
                 ))}
               </div>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-8">
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {actividades.map((act) => {
-              const soloSocios = act.accesoInscripcion === 'socios';
-              const periodicidadLabel = getPeriodicidadLabel(act);
-              return (
-                <article
-                  key={`act-${act.id}`}
-                  className="card-hover-lift reveal-on-scroll flex flex-col justify-between overflow-hidden rounded-2xl border border-earth-300/70 bg-white shadow-sm"
-                >
-                  <div>
-                    {act.imagenUrl && (
-                      <div className="aspect-[16/9] w-full overflow-hidden bg-earth-100">
-                        <img
-                          src={act.imagenUrl}
-                          alt={act.titulo}
-                          className="h-full w-full object-cover transition duration-500 hover:scale-105"
-                        />
-                      </div>
-                    )}
-                    <div className="p-6">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`tag-float rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                              soloSocios
-                                ? 'bg-forest-900 text-earth-100'
-                                : 'bg-forest-100 text-forest-900'
-                            }`}
-                          >
-                            {soloSocios ? 'Reservada a socios' : 'Abierta a todos'}
-                          </span>
-                          {periodicidadLabel && (
-                            <span className="rounded-full bg-earth-100 px-2.5 py-0.5 text-[11px] font-semibold text-earth-800">
-                              {periodicidadLabel}
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-xs font-semibold text-earth-700">
-                          {formatDateTime(act.fechaInicio)}
-                        </span>
-                      </div>
-                      <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
-                        {act.titulo}
-                      </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-earth-800">
-                        {act.descripcion}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="space-y-3 border-t border-earth-200 px-6 py-4">
-                    <div className="flex items-center justify-between text-xs font-medium text-forest-800">
-                      <span className="flex items-center gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 text-earth-700" />
-                        {act.ubicacion}
-                      </span>
-                      <span className="font-semibold text-forest-900">
-                        {act.precioSocio === 0 ? 'Gratuita' : formatCurrency(act.precioSocio)}
-                      </span>
-                    </div>
-                    {soloSocios ? (
-                      <Link
-                        to={isAuthenticated ? '/actividades' : '/login'}
-                        className="btn-secondary w-full rounded-full py-2 text-xs"
-                      >
-                        {isAuthenticated
-                          ? 'Apuntarse en Área de Socios'
-                          : 'Solo socios · Iniciar sesión'}
-                      </Link>
-                    ) : !canInscribirse ? (
-                      <span className="block rounded-full border border-earth-300 bg-earth-50 px-4 py-2 text-center text-xs font-semibold text-earth-700">
-                        Inscripción no disponible para tu rol
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setInsOk(false);
-                          setInsError(null);
-                          setInsForm({
-                            nombre: profile?.displayName || '',
-                            email: profile?.email || '',
-                            telefono: profile?.telefono || '',
-                          });
-                          setInscripcionAct(act);
-                        }}
-                        className="btn-primary w-full rounded-full py-2 text-xs"
-                      >
-                        Apuntarse a la actividad
-                      </button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-
-            {eventos.map((ev) => (
-              <article
-                key={`ev-${ev.id}`}
-                className="card-hover-lift reveal-on-scroll flex flex-col justify-between rounded-2xl border border-earth-300/70 bg-white p-6 shadow-sm"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <StatusBadge status={ev.tipo} />
-                    <span className="text-xs font-semibold text-earth-700">
-                      {formatDateTime(ev.fechaInicio)}
-                    </span>
-                  </div>
-                  <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
-                    {ev.titulo}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-earth-800">{ev.descripcion}</p>
-                </div>
-                <p className="mt-4 flex items-center gap-1.5 border-t border-earth-200 pt-3 text-xs font-medium text-forest-800">
-                  <MapPin className="h-3.5 w-3.5 text-earth-700" />
-                  {ev.ubicacion}
-                </p>
-              </article>
-            ))}
             </div>
-
-            {actividadesDiariasActivas.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-earth-300/70 bg-white/90 px-5 py-4 text-xs sm:text-sm">
-                <div className="flex flex-wrap items-center gap-2 text-forest-900">
-                  <span className="rounded-full bg-forest-900 px-2.5 py-0.5 text-[11px] font-semibold text-earth-100">
-                    Todos los días
-                  </span>
-                  <span>
-                    Además, nuestros salones mantienen actividad lúdica diaria:{' '}
-                    <strong>
-                      {actividadesDiariasActivas.map((a) => a.titulo).join(' · ')}
-                    </strong>
-                    .
-                  </span>
-                </div>
-                <span className="flex items-center gap-1.5 font-semibold text-earth-800">
-                  <Clock className="h-4 w-4 text-forest-700" />
-                  {horarioGeneral}
-                </span>
-              </div>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </section>
 
       {/* Galería Fotográfica con diseño asimétrico */}
