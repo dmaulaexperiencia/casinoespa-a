@@ -2,12 +2,20 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { SolicitudAlta } from '../types/domain';
 
+export interface WhatsAppDestinatario {
+  nombre: string;
+  telefono: string; // Con prefijo internacional sin +, ej: 34600112233
+  apikey: string;
+}
+
 export interface NotificacionesConfig {
   destinatarios: string[];
   activo: boolean;
   emailjsServiceId?: string;
   emailjsTemplateId?: string;
   emailjsPublicKey?: string;
+  whatsappActivo?: boolean;
+  whatsappDestinatarios?: WhatsAppDestinatario[];
   updatedAt?: string;
 }
 
@@ -17,6 +25,8 @@ export const DEFAULT_NOTIFICACIONES_CONFIG: NotificacionesConfig = {
   emailjsServiceId: '',
   emailjsTemplateId: '',
   emailjsPublicKey: '',
+  whatsappActivo: false,
+  whatsappDestinatarios: [],
 };
 
 export async function loadNotificacionesConfig(): Promise<NotificacionesConfig> {
@@ -30,6 +40,10 @@ export async function loadNotificacionesConfig(): Promise<NotificacionesConfig> 
     emailjsServiceId: data.emailjsServiceId || '',
     emailjsTemplateId: data.emailjsTemplateId || '',
     emailjsPublicKey: data.emailjsPublicKey || '',
+    whatsappActivo: Boolean(data.whatsappActivo),
+    whatsappDestinatarios: Array.isArray(data.whatsappDestinatarios)
+      ? data.whatsappDestinatarios
+      : [],
   };
 }
 
@@ -41,11 +55,53 @@ export async function saveNotificacionesConfig(config: NotificacionesConfig): Pr
   });
 }
 
+function normalizePhone(phone: string): string {
+  return phone.replace(/[^\d]/g, '');
+}
+
+export async function sendWhatsAppAlert(
+  mensaje: string,
+  overrideConfig?: NotificacionesConfig
+): Promise<boolean> {
+  try {
+    const cfg = overrideConfig ?? (await loadNotificacionesConfig());
+    const lista = cfg.whatsappDestinatarios || [];
+    if (!cfg.whatsappActivo || lista.length === 0) return false;
+
+    const validos = lista.filter((d) => normalizePhone(d.telefono) && d.apikey.trim());
+    if (validos.length === 0) return false;
+
+    await Promise.allSettled(
+      validos.map((d) => {
+        const phone = normalizePhone(d.telefono);
+        const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(
+          phone
+        )}&text=${encodeURIComponent(mensaje)}&apikey=${encodeURIComponent(d.apikey.trim())}`;
+        return fetch(url, { mode: 'no-cors' });
+      })
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function sendSolicitudEmailNotification(
   solicitud: Omit<SolicitudAlta, 'id'>
 ): Promise<boolean> {
   try {
     const cfg = await loadNotificacionesConfig();
+
+    const waMsg = [
+      `📋 *Nueva solicitud de alta — CasinoEspaña*`,
+      `Nombre: ${solicitud.nombre} ${solicitud.apellidos}`,
+      `DNI: ${solicitud.dni}`,
+      `Tel: ${solicitud.telefono}`,
+      `Email: ${solicitud.email}`,
+      `Revísala en: https://casinoespana.web.app/solicitudes`,
+    ].join('\n');
+    await sendWhatsAppAlert(waMsg, cfg);
+
     if (
       !cfg.activo ||
       cfg.destinatarios.length === 0 ||
@@ -88,6 +144,16 @@ export async function sendNuevoRegistroEmailNotification(registro: {
 }): Promise<boolean> {
   try {
     const cfg = await loadNotificacionesConfig();
+
+    const waMsg = [
+      `🔔 *Nuevo registro pendiente de activar — CasinoEspaña*`,
+      `Usuario: ${registro.displayName}`,
+      `Email: ${registro.email}`,
+      `Acceso: ${registro.metodo === 'google' ? 'Google' : 'Correo y contraseña'}`,
+      `Actívalo en: https://casinoespana.web.app/usuarios`,
+    ].join('\n');
+    await sendWhatsAppAlert(waMsg, cfg);
+
     if (
       !cfg.activo ||
       cfg.destinatarios.length === 0 ||
@@ -140,4 +206,19 @@ export function buildMailtoSolicitud(destinatarios: string[], sol: SolicitudAlta
     ].join('\n')
   );
   return `mailto:${to}?subject=${subject}&body=${body}`;
+}
+
+export function buildWhatsappSolicitudUrl(telefonoDestino: string, sol: SolicitudAlta): string {
+  const phone = normalizePhone(telefonoDestino);
+  const text = encodeURIComponent(
+    [
+      `Nueva solicitud de alta en CasinoEspaña:`,
+      `Nombre: ${sol.nombre} ${sol.apellidos}`,
+      `DNI: ${sol.dni}`,
+      `Tel: ${sol.telefono}`,
+      `Email: ${sol.email}`,
+      `Revisar en: https://casinoespana.web.app/solicitudes`,
+    ].join('\n')
+  );
+  return phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
 }

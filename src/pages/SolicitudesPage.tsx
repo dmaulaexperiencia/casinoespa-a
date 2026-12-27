@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { BellRing, CheckCircle2, Mail, Plus, Settings, Trash2, UserPlus, XCircle } from 'lucide-react';
+import {
+  BellRing,
+  CheckCircle2,
+  Mail,
+  MessageCircle,
+  Plus,
+  Settings,
+  Trash2,
+  UserPlus,
+  XCircle,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   createDocument,
@@ -11,11 +21,14 @@ import {
 } from '../services/firestoreService';
 import {
   buildMailtoSolicitud,
+  buildWhatsappSolicitudUrl,
   DEFAULT_NOTIFICACIONES_CONFIG,
   loadNotificacionesConfig,
   saveNotificacionesConfig,
   sendSolicitudEmailNotification,
+  sendWhatsAppAlert,
   type NotificacionesConfig,
+  type WhatsAppDestinatario,
 } from '../services/notificationService';
 import type { CategoriaDinamica, Socio, SolicitudAlta } from '../types/domain';
 import { EmptyState, formatDate, Modal, PageHeader, StatusBadge } from '../components/ui';
@@ -30,6 +43,12 @@ export function SolicitudesPage() {
   const [notifModalOpen, setNotifModalOpen] = useState(false);
   const [notifConfig, setNotifConfig] = useState<NotificacionesConfig>(DEFAULT_NOTIFICACIONES_CONFIG);
   const [destinatariosText, setDestinatariosText] = useState('');
+  const [nuevoWa, setNuevoWa] = useState<WhatsAppDestinatario>({
+    nombre: '',
+    telefono: '',
+    apikey: '',
+  });
+  const [waTestMsg, setWaTestMsg] = useState<string | null>(null);
   const [savingNotif, setSavingNotif] = useState(false);
 
   const [form, setForm] = useState({
@@ -208,11 +227,14 @@ export function SolicitudesPage() {
             {isStaff && (
               <button
                 type="button"
-                onClick={() => setNotifModalOpen(true)}
+                onClick={() => {
+                  setWaTestMsg(null);
+                  setNotifModalOpen(true);
+                }}
                 className="btn-secondary"
               >
                 <Settings className="h-4 w-4" />
-                Avisos por email ({notifConfig.destinatarios.length})
+                Avisos Email / WhatsApp ({notifConfig.destinatarios.length + (notifConfig.whatsappDestinatarios?.length || 0)})
               </button>
             )}
             {canWrite('solicitudes') && (
@@ -269,7 +291,25 @@ export function SolicitudesPage() {
                         title="Enviar aviso por correo y marcar como avisado"
                       >
                         <Mail className="h-3.5 w-3.5" />
-                        Enviar email
+                        Email
+                      </a>
+                      <a
+                        href={buildWhatsappSolicitudUrl(
+                          notifConfig.whatsappDestinatarios?.[0]?.telefono || '',
+                          sol
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => {
+                          if (sol.estado === 'pendiente') {
+                            handleMarkAvisado(sol);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-forest-300 bg-forest-50 px-2.5 py-1.5 font-semibold text-forest-800 hover:bg-forest-100"
+                        title="Enviar aviso por WhatsApp y marcar como avisado"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        WhatsApp
                       </a>
                       {sol.estado === 'pendiente' && (
                         <button
@@ -409,13 +449,129 @@ export function SolicitudesPage() {
         </form>
       </Modal>
 
-      {/* Modal configuración de avisos por email */}
+      {/* Modal configuración de avisos por email y WhatsApp */}
       <Modal
         open={notifModalOpen}
         onClose={() => setNotifModalOpen(false)}
-        title="Configurar avisos por correo"
+        title="Configurar avisos por Email y WhatsApp"
       >
-        <form onSubmit={handleSaveNotif} className="space-y-4">
+        <form onSubmit={handleSaveNotif} className="space-y-5">
+          {/* Bloque WhatsApp automático */}
+          <div className="space-y-3 rounded-2xl border border-forest-200 bg-forest-50/60 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-forest-950">
+                <input
+                  type="checkbox"
+                  checked={Boolean(notifConfig.whatsappActivo)}
+                  onChange={(e) =>
+                    setNotifConfig({ ...notifConfig, whatsappActivo: e.target.checked })
+                  }
+                  className="h-4 w-4 rounded border-earth-300 text-forest-700"
+                />
+                Activar aviso automático por WhatsApp (CallMeBot gratuito)
+              </label>
+              <button
+                type="button"
+                onClick={async () => {
+                  setWaTestMsg(null);
+                  const ok = await sendWhatsAppAlert(
+                    'Prueba de aviso CasinoEspaña: las notificaciones por WhatsApp están activas.',
+                    { ...notifConfig, whatsappActivo: true }
+                  );
+                  setWaTestMsg(
+                    ok
+                      ? 'Aviso de prueba enviado a los teléfonos configurados.'
+                      : 'Añade al menos un teléfono y API Key válidos antes de probar.'
+                  );
+                }}
+                className="btn-secondary py-1 text-xs"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                Probar WhatsApp
+              </button>
+            </div>
+            <p className="text-xs text-earth-800">
+              Cada persona que quiera recibir avisos automáticos en su WhatsApp debe activar el bot
+              gratuito una sola vez: guarda el contacto <strong>+34 644 71 98 38</strong>, envíale
+              el mensaje <code className="rounded bg-white px-1">I allow callmebot to send me messages</code>{' '}
+              y añade abajo su teléfono (ej. <code>34600112233</code>) y la <strong>API Key</strong> que le responda.
+            </p>
+            {waTestMsg && (
+              <p className="rounded-lg bg-white px-3 py-2 text-xs font-medium text-forest-900">
+                {waTestMsg}
+              </p>
+            )}
+
+            {(notifConfig.whatsappDestinatarios || []).length > 0 && (
+              <ul className="divide-y divide-forest-200/70 rounded-xl bg-white px-3">
+                {(notifConfig.whatsappDestinatarios || []).map((w, idx) => (
+                  <li key={`${w.telefono}-${idx}`} className="flex items-center justify-between py-2 text-xs">
+                    <span>
+                      <strong>{w.nombre || 'Responsable'}</strong> · +{w.telefono}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNotifConfig({
+                          ...notifConfig,
+                          whatsappDestinatarios: (notifConfig.whatsappDestinatarios || []).filter(
+                            (_, i) => i !== idx
+                          ),
+                        })
+                      }
+                      className="rounded p-1 text-earth-700 hover:bg-red-50 hover:text-red-700"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="grid gap-2 sm:grid-cols-4">
+              <input
+                value={nuevoWa.nombre}
+                onChange={(e) => setNuevoWa({ ...nuevoWa, nombre: e.target.value })}
+                placeholder="Nombre (ej. Secretario)"
+                className="input-field text-xs"
+              />
+              <input
+                value={nuevoWa.telefono}
+                onChange={(e) => setNuevoWa({ ...nuevoWa, telefono: e.target.value })}
+                placeholder="Tel: 34600112233"
+                className="input-field text-xs"
+              />
+              <input
+                value={nuevoWa.apikey}
+                onChange={(e) => setNuevoWa({ ...nuevoWa, apikey: e.target.value })}
+                placeholder="API Key CallMeBot"
+                className="input-field text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!nuevoWa.telefono.trim() || !nuevoWa.apikey.trim()) return;
+                  setNotifConfig({
+                    ...notifConfig,
+                    whatsappDestinatarios: [
+                      ...(notifConfig.whatsappDestinatarios || []),
+                      {
+                        nombre: nuevoWa.nombre.trim() || 'Responsable',
+                        telefono: nuevoWa.telefono.replace(/[^\d]/g, ''),
+                        apikey: nuevoWa.apikey.trim(),
+                      },
+                    ],
+                  });
+                  setNuevoWa({ nombre: '', telefono: '', apikey: '' });
+                }}
+                className="btn-secondary py-1.5 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Añadir
+              </button>
+            </div>
+          </div>
+
           <div>
             <label className="label-field">
               Correos destinatarios (separados por comas)
@@ -427,9 +583,6 @@ export function SolicitudesPage() {
               placeholder="secretaria@casinoespana.es, junta@casinoespana.es"
               className="input-field"
             />
-            <p className="mt-1 text-xs text-earth-700">
-              Se usarán tanto para el envío automático como para el botón «Enviar email» de cada solicitud.
-            </p>
           </div>
 
           <div className="rounded-2xl border border-earth-200 bg-earth-50 p-4 space-y-3">
