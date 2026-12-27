@@ -72,6 +72,18 @@ export function PublicHomePage() {
   const [selectedFoto, setSelectedFoto] = useState<FotoGaleria | null>(null);
   const [inscripcionAct, setInscripcionAct] = useState<Actividad | null>(null);
   const [scrollY, setScrollY] = useState(0);
+  const [isFadingNav, setIsFadingNav] = useState(false);
+
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
+    e.preventDefault();
+    const target = document.getElementById(targetId);
+    if (!target) return;
+    setIsFadingNav(true);
+    window.setTimeout(() => {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.setTimeout(() => setIsFadingNav(false), 260);
+    }, 160);
+  };
 
   useEffect(() => {
     const onScroll = () => setScrollY(window.scrollY || 0);
@@ -271,6 +283,12 @@ export function PublicHomePage() {
 
   return (
     <div className="min-h-screen bg-[#f6f1e7] text-forest-950">
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed inset-0 z-30 bg-[#f6f1e7] transition-opacity duration-300 ${
+          isFadingNav ? 'opacity-55' : 'opacity-0'
+        }`}
+      />
       {/* Barra de navegación editorial */}
       <header className="sticky top-0 z-40 border-b border-forest-900/10 bg-[#f6f1e7]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
@@ -291,19 +309,39 @@ export function PublicHomePage() {
           </a>
 
           <nav className="hidden items-center gap-7 text-[13px] font-semibold tracking-wide text-forest-900 md:flex">
-            <a href="#informacion" className="transition hover:text-earth-700">
+            <a
+              href="#informacion"
+              onClick={(e) => handleNavClick(e, 'informacion')}
+              className="transition hover:text-earth-700"
+            >
               Nuestra Casa
             </a>
-            <a href="#historia" className="transition hover:text-earth-700">
+            <a
+              href="#historia"
+              onClick={(e) => handleNavClick(e, 'historia')}
+              className="transition hover:text-earth-700"
+            >
               Historia
             </a>
-            <a href="#eventos" className="transition hover:text-earth-700">
+            <a
+              href="#eventos"
+              onClick={(e) => handleNavClick(e, 'eventos')}
+              className="transition hover:text-earth-700"
+            >
               Agenda
             </a>
-            <a href="#galeria" className="transition hover:text-earth-700">
+            <a
+              href="#galeria"
+              onClick={(e) => handleNavClick(e, 'galeria')}
+              className="transition hover:text-earth-700"
+            >
               Galería
             </a>
-            <a href="#hacerse-socio" className="transition hover:text-earth-700">
+            <a
+              href="#hacerse-socio"
+              onClick={(e) => handleNavClick(e, 'hacerse-socio')}
+              className="transition hover:text-earth-700"
+            >
               Hacerse Socio
             </a>
           </nav>
