@@ -16,6 +16,9 @@ export interface NotificacionesConfig {
   emailjsPublicKey?: string;
   whatsappActivo?: boolean;
   whatsappDestinatarios?: WhatsAppDestinatario[];
+  telegramActivo?: boolean;
+  telegramBotToken?: string;
+  telegramChatIds?: string[];
   updatedAt?: string;
 }
 
@@ -27,6 +30,9 @@ export const DEFAULT_NOTIFICACIONES_CONFIG: NotificacionesConfig = {
   emailjsPublicKey: '',
   whatsappActivo: false,
   whatsappDestinatarios: [],
+  telegramActivo: false,
+  telegramBotToken: '',
+  telegramChatIds: [],
 };
 
 export async function loadNotificacionesConfig(): Promise<NotificacionesConfig> {
@@ -44,6 +50,9 @@ export async function loadNotificacionesConfig(): Promise<NotificacionesConfig> 
     whatsappDestinatarios: Array.isArray(data.whatsappDestinatarios)
       ? data.whatsappDestinatarios
       : [],
+    telegramActivo: Boolean(data.telegramActivo),
+    telegramBotToken: data.telegramBotToken || '',
+    telegramChatIds: Array.isArray(data.telegramChatIds) ? data.telegramChatIds : [],
   };
 }
 
@@ -57,6 +66,34 @@ export async function saveNotificacionesConfig(config: NotificacionesConfig): Pr
 
 function normalizePhone(phone: string): string {
   return phone.replace(/[^\d]/g, '');
+}
+
+export async function sendTelegramAlert(
+  mensaje: string,
+  overrideConfig?: NotificacionesConfig
+): Promise<boolean> {
+  try {
+    const cfg = overrideConfig ?? (await loadNotificacionesConfig());
+    const token = cfg.telegramBotToken?.trim();
+    const chats = (cfg.telegramChatIds || []).map((c) => c.trim()).filter(Boolean);
+    if (!cfg.telegramActivo || !token || chats.length === 0) return false;
+
+    const results = await Promise.allSettled(
+      chats.map((chatId) =>
+        fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: mensaje,
+          }),
+        })
+      )
+    );
+    return results.some((r) => r.status === 'fulfilled' && r.value.ok);
+  } catch {
+    return false;
+  }
 }
 
 export async function sendWhatsAppAlert(
@@ -100,7 +137,10 @@ export async function sendSolicitudEmailNotification(
       `Email: ${solicitud.email}`,
       `Revísala en: https://casinoespana.web.app/solicitudes`,
     ].join('\n');
-    await sendWhatsAppAlert(waMsg, cfg);
+    await Promise.allSettled([
+      sendWhatsAppAlert(waMsg, cfg),
+      sendTelegramAlert(waMsg, cfg),
+    ]);
 
     if (
       !cfg.activo ||
@@ -152,7 +192,10 @@ export async function sendNuevoRegistroEmailNotification(registro: {
       `Acceso: ${registro.metodo === 'google' ? 'Google' : 'Correo y contraseña'}`,
       `Actívalo en: https://casinoespana.web.app/usuarios`,
     ].join('\n');
-    await sendWhatsAppAlert(waMsg, cfg);
+    await Promise.allSettled([
+      sendWhatsAppAlert(waMsg, cfg),
+      sendTelegramAlert(waMsg, cfg),
+    ]);
 
     if (
       !cfg.activo ||

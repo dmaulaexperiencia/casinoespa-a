@@ -26,6 +26,7 @@ import {
   loadNotificacionesConfig,
   saveNotificacionesConfig,
   sendSolicitudEmailNotification,
+  sendTelegramAlert,
   sendWhatsAppAlert,
   type NotificacionesConfig,
   type WhatsAppDestinatario,
@@ -43,12 +44,14 @@ export function SolicitudesPage() {
   const [notifModalOpen, setNotifModalOpen] = useState(false);
   const [notifConfig, setNotifConfig] = useState<NotificacionesConfig>(DEFAULT_NOTIFICACIONES_CONFIG);
   const [destinatariosText, setDestinatariosText] = useState('');
+  const [telegramChatIdsText, setTelegramChatIdsText] = useState('');
   const [nuevoWa, setNuevoWa] = useState<WhatsAppDestinatario>({
     nombre: '',
     telefono: '',
     apikey: '',
   });
   const [waTestMsg, setWaTestMsg] = useState<string | null>(null);
+  const [tgTestMsg, setTgTestMsg] = useState<string | null>(null);
   const [savingNotif, setSavingNotif] = useState(false);
 
   const [form, setForm] = useState({
@@ -76,6 +79,7 @@ export function SolicitudesPage() {
       loadNotificacionesConfig().then((cfg) => {
         setNotifConfig(cfg);
         setDestinatariosText(cfg.destinatarios.join(', '));
+        setTelegramChatIdsText((cfg.telegramChatIds || []).join(', '));
       });
     }
     return () => {
@@ -205,9 +209,14 @@ export function SolicitudesPage() {
         .split(/[,;\n]+/)
         .map((s) => s.trim())
         .filter((s) => s.includes('@'));
+      const telegramChatIds = telegramChatIdsText
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
       const updated: NotificacionesConfig = {
         ...notifConfig,
         destinatarios,
+        telegramChatIds,
       };
       await saveNotificacionesConfig(updated);
       setNotifConfig(updated);
@@ -491,10 +500,18 @@ export function SolicitudesPage() {
               </button>
             </div>
             <p className="text-xs text-earth-800">
-              Cada persona que quiera recibir avisos automáticos en su WhatsApp debe activar el bot
-              gratuito una sola vez: guarda el contacto <strong>+34 644 71 98 38</strong>, envíale
-              el mensaje <code className="rounded bg-white px-1">I allow callmebot to send me messages</code>{' '}
-              y añade abajo su teléfono (ej. <code>34600112233</code>) y la <strong>API Key</strong> que le responda.
+              Cada persona debe activar el bot gratuito una sola vez: revisa el número vigente en{' '}
+              <a
+                href="https://www.callmebot.com/blog/free-api-whatsapp-messages/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-forest-800 underline"
+              >
+                callmebot.com
+              </a>{' '}
+              (actualmente <strong>+34 644 71 98 38</strong> o el que indiquen en su web), envíale{' '}
+              <code className="rounded bg-white px-1">I allow callmebot to send me messages</code>{' '}
+              y añade abajo su teléfono (ej. <code>34600112233</code>) y la <strong>API Key</strong>.
             </p>
             {waTestMsg && (
               <p className="rounded-lg bg-white px-3 py-2 text-xs font-medium text-forest-900">
@@ -569,6 +586,81 @@ export function SolicitudesPage() {
                 <Plus className="h-3.5 w-3.5" />
                 Añadir
               </button>
+            </div>
+          </div>
+
+          {/* Bloque Telegram automático (100% oficial y fiable) */}
+          <div className="space-y-3 rounded-2xl border border-earth-200 bg-earth-50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-forest-950">
+                <input
+                  type="checkbox"
+                  checked={Boolean(notifConfig.telegramActivo)}
+                  onChange={(e) =>
+                    setNotifConfig({ ...notifConfig, telegramActivo: e.target.checked })
+                  }
+                  className="h-4 w-4 rounded border-earth-300 text-forest-700"
+                />
+                Activar aviso automático por Telegram (recomendado, oficial y sin saturación)
+              </label>
+              <button
+                type="button"
+                onClick={async () => {
+                  setTgTestMsg(null);
+                  const chats = telegramChatIdsText
+                    .split(/[,;\n]+/)
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  const ok = await sendTelegramAlert(
+                    'Prueba de aviso CasinoEspaña: las notificaciones por Telegram están activas.',
+                    {
+                      ...notifConfig,
+                      telegramActivo: true,
+                      telegramChatIds: chats,
+                    }
+                  );
+                  setTgTestMsg(
+                    ok
+                      ? 'Mensaje de prueba enviado a Telegram correctamente.'
+                      : 'No se pudo enviar. Revisa el Bot Token, los Chat IDs y que hayas pulsado Start en el bot.'
+                  );
+                }}
+                className="btn-secondary py-1 text-xs"
+              >
+                Probar Telegram
+              </button>
+            </div>
+            <p className="text-xs text-earth-700">
+              Crea un bot en 10 segundos hablando con <strong>@BotFather</strong> en Telegram (comando{' '}
+              <code>/newbot</code>) para obtener el <strong>Token</strong>, y usa <strong>@userinfobot</strong>{' '}
+              (o un grupo) para obtener los <strong>Chat IDs</strong> de las personas que recibirán el aviso.
+            </p>
+            {tgTestMsg && (
+              <p className="rounded-lg bg-white px-3 py-2 text-xs font-medium text-forest-900">
+                {tgTestMsg}
+              </p>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label-field">Bot Token</label>
+                <input
+                  value={notifConfig.telegramBotToken || ''}
+                  onChange={(e) =>
+                    setNotifConfig({ ...notifConfig, telegramBotToken: e.target.value })
+                  }
+                  placeholder="123456789:ABCdef..."
+                  className="input-field text-xs"
+                />
+              </div>
+              <div>
+                <label className="label-field">Chat IDs (separados por comas)</label>
+                <input
+                  value={telegramChatIdsText}
+                  onChange={(e) => setTelegramChatIdsText(e.target.value)}
+                  placeholder="12345678, -100987654321"
+                  className="input-field text-xs"
+                />
+              </div>
             </div>
           </div>
 

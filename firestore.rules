@@ -732,13 +732,14 @@ service cloud.firestore {
       allow delete: if hasAnyRole(['admin', 'tesorero']);
     }
 
-    // 20. Configuración de avisos por correo y WhatsApp para solicitudes y registros
+    // 20. Configuración de avisos por correo, WhatsApp y Telegram para solicitudes y registros
     match /configuracion/{docId} {
       allow read: if docId == 'notificaciones' || isActiveUser();
       allow create, update, delete: if hasAnyRole(['admin', 'secretario'])
         && hasOnlyKeys(request.resource.data, [
           'destinatarios', 'activo', 'emailjsServiceId', 'emailjsTemplateId',
-          'emailjsPublicKey', 'whatsappActivo', 'whatsappDestinatarios', 'updatedAt'
+          'emailjsPublicKey', 'whatsappActivo', 'whatsappDestinatarios',
+          'telegramActivo', 'telegramBotToken', 'telegramChatIds', 'updatedAt'
         ])
         && request.resource.data.destinatarios is list
         && request.resource.data.destinatarios.size() <= 20
@@ -749,6 +750,10 @@ service cloud.firestore {
         && (!hasAnyKey(request.resource.data, ['whatsappActivo'])
           || request.resource.data.whatsappActivo is bool)
         && isOptionalListUpTo(request.resource.data, 'whatsappDestinatarios', 20)
+        && (!hasAnyKey(request.resource.data, ['telegramActivo'])
+          || request.resource.data.telegramActivo is bool)
+        && isOptionalStringUpTo(request.resource.data, 'telegramBotToken', 150)
+        && isOptionalListUpTo(request.resource.data, 'telegramChatIds', 20)
         && isOptionalStringUpTo(request.resource.data, 'updatedAt', 40);
     }
 
