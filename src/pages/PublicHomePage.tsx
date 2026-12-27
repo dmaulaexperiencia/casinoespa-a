@@ -369,38 +369,23 @@ export function PublicHomePage() {
           </div>
 
           <div
-            className="lg:col-span-5"
+            className="flex justify-center lg:col-span-5"
             style={{
               transform: `translate3d(0, ${Math.min(scrollY * -0.07, 0)}px, 0)`,
             }}
           >
-            <div className="overflow-hidden rounded-2xl border border-earth-300/30 bg-forest-950/70 shadow-2xl backdrop-blur-md">
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-forest-950">
-                <img
-                  src="/images/salon-centenario.jpg"
-                  alt="Salón tradicional del Centro Cultural Casino España"
-                  className="h-full w-full object-cover opacity-85 brightness-[0.88] contrast-[0.76] saturate-[0.78]"
-                />
-                <div className="absolute inset-0 bg-forest-950/15" />
-                <div className="absolute inset-0 bg-gradient-to-t from-forest-950/80 via-forest-950/15 to-transparent" />
-                <div className="absolute bottom-3 left-4 right-4 flex items-center gap-3">
-                  <div className="h-11 w-11 shrink-0 rounded-lg bg-earth-50/95 p-1 shadow">
-                    <img
-                      src="/images/logo-casino.png"
-                      alt="Escudo Casino España"
-                      className="h-full w-full object-contain"
-                    />
-                  </div>
-                  <div>
-                    <p className="font-display text-xl font-semibold text-earth-50">
-                      Salones Nobles y Tertulia
-                    </p>
-                    <p className="text-xs text-earth-200">
-                      {eventos.length + actividades.length} citas en nuestra agenda cultural
-                    </p>
-                  </div>
-                </div>
-              </div>
+            <div className="relative flex flex-col items-center justify-center rounded-3xl border border-earth-300/25 bg-forest-950/35 px-8 py-6 text-center shadow-2xl backdrop-blur-sm">
+              <img
+                src="/images/logo-casino.png"
+                alt="Escudo Centro Cultural Casino España"
+                className="h-52 w-52 object-contain opacity-85 drop-shadow-[0_10px_25px_rgba(0,0,0,0.45)] transition duration-500 hover:scale-[1.03] hover:opacity-95 sm:h-60 sm:w-60"
+              />
+              <p className="mt-3 font-display text-xl font-semibold tracking-wide text-earth-100/90">
+                Salones Nobles y Tertulia
+              </p>
+              <p className="mt-0.5 text-xs text-earth-200/80">
+                {eventos.length + actividades.length} citas en nuestra agenda cultural
+              </p>
             </div>
           </div>
         </div>
