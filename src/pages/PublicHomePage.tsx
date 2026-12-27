@@ -376,9 +376,9 @@ export function PublicHomePage() {
           >
             <div className="relative flex flex-col items-center justify-center rounded-3xl border border-earth-300/25 bg-forest-950/35 px-8 py-6 text-center shadow-2xl backdrop-blur-sm">
               <img
-                src="/images/logo-casino.png"
+                src="/images/escudo-casino.png"
                 alt="Escudo Centro Cultural Casino España"
-                className="h-52 w-52 object-contain opacity-85 drop-shadow-[0_10px_25px_rgba(0,0,0,0.45)] transition duration-500 hover:scale-[1.03] hover:opacity-95 sm:h-60 sm:w-60"
+                className="h-52 w-52 object-contain opacity-90 drop-shadow-[0_10px_25px_rgba(0,0,0,0.45)] transition duration-500 hover:scale-[1.03] hover:opacity-100 sm:h-60 sm:w-60"
               />
               <p className="mt-3 font-display text-xl font-semibold tracking-wide text-earth-100/90">
                 Salones Nobles y Tertulia
