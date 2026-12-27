@@ -3,6 +3,11 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 84px;
+  }
+
   body {
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     background-color: #faf7f2;
@@ -107,8 +112,23 @@
   }
 }
 
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .animate-gentle-float {
   animation: gentleFloat 5s ease-in-out infinite;
+}
+
+.animate-page-enter {
+  animation: pageEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-historia-enter {
@@ -120,7 +140,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .animate-gentle-float,
+  .animate-page-enter,
   .animate-historia-enter,
   .animate-historia-image {
     animation: none;

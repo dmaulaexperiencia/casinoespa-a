@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Activity,
   Award,
@@ -61,6 +61,7 @@ const GROUPS: NavItem['group'][] = ['Principal', 'Social', 'Economía', 'Goberna
 export function Layout() {
   const { profile, signOut, canRead } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const location = useLocation();
 
   const visibleItems = NAV_ITEMS.filter((item) => canRead(item.module));
 
@@ -201,7 +202,9 @@ export function Layout() {
         </header>
 
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
-          <Outlet />
+          <div key={location.pathname} className="animate-page-enter">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>
