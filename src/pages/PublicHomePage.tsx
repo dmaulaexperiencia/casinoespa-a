@@ -836,83 +836,126 @@ export function PublicHomePage() {
           </a>
         </div>
 
-        {noticias.length === 0 ? (
-          <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-earth-300/70 bg-white/85 p-8 text-center sm:flex-row sm:text-left">
-            <div className="flex items-center gap-4">
-              <div className="rounded-2xl bg-forest-100 p-3 text-forest-800">
-                <Newspaper className="h-6 w-6" />
-              </div>
-              <div>
-                <h3 className="font-display text-2xl font-semibold text-forest-950">
-                  Asociación Cultural Casino España en Facebook
-                </h3>
-                <p className="mt-1 text-sm text-earth-800">
-                  Consulta nuestras últimas crónicas, actuaciones y comunicados en nuestra página
-                  oficial o publica novedades desde Administración → Noticias y Facebook.
-                </p>
-              </div>
-            </div>
-            <a
-              href="https://www.facebook.com/people/Asociaci%C3%B3n-Cultural-Casino-Espa%C3%B1a/61586673836986/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-primary shrink-0 rounded-full text-xs"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              Ver publicaciones en Facebook
-            </a>
-          </div>
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {noticias.map((n) => (
-              <article
-                key={n.id}
-                className="card-hover-lift reveal-on-scroll flex flex-col justify-between overflow-hidden rounded-2xl border border-earth-300/70 bg-white shadow-sm"
-              >
-                <div>
-                  {n.imagenUrl && (
-                    <div className="aspect-[16/9] w-full overflow-hidden bg-earth-100">
-                      <img
-                        src={n.imagenUrl}
-                        alt={n.titulo}
-                        className="h-full w-full object-cover transition duration-500 hover:scale-105"
-                      />
-                    </div>
-                  )}
-                  <div className="p-6">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="tag-float rounded-full bg-forest-100 px-2.5 py-0.5 text-[11px] font-semibold text-forest-900">
-                        {n.fuente === 'facebook' ? 'Facebook' : 'CasinoEspaña'}
-                      </span>
-                      <span className="text-xs font-semibold text-earth-700">
-                        {formatDate(n.fechaPublicacion)}
-                      </span>
-                    </div>
-                    <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
-                      {n.titulo}
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+          <div className="lg:col-span-7">
+            {noticias.length === 0 ? (
+              <div className="flex flex-col justify-between gap-6 rounded-2xl border border-earth-300/70 bg-white/85 p-8 shadow-sm">
+                <div className="flex items-start gap-4">
+                  <div className="rounded-2xl bg-forest-100 p-3 text-forest-800">
+                    <Newspaper className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h3 className="font-display text-2xl font-semibold text-forest-950">
+                      Asociación Cultural Casino España en Facebook
                     </h3>
-                    <p className="mt-2 line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-earth-800">
-                      {n.resumen}
+                    <p className="mt-2 text-sm leading-relaxed text-earth-800">
+                      Consulta nuestras últimas crónicas, actuaciones y comunicados directamente en
+                      el muro oficial de Facebook o publica novedades destacadas con la estética de
+                      la web desde Administración → Noticias y Facebook.
                     </p>
                   </div>
                 </div>
-                {n.enlaceExterno && (
-                  <div className="border-t border-earth-200 px-6 py-3">
-                    <a
-                      href={n.enlaceExterno}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-forest-700 hover:underline"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      Ver publicación original
-                    </a>
-                  </div>
-                )}
-              </article>
-            ))}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-earth-200 pt-5">
+                  <span className="text-xs text-earth-700">
+                    Si tu navegador bloquea el contenido incrustado, puedes abrir la página directa:
+                  </span>
+                  <a
+                    href="https://www.facebook.com/people/Asociaci%C3%B3n-Cultural-Casino-Espa%C3%B1a/61586673836986/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary shrink-0 rounded-full text-xs"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Ver publicaciones en Facebook
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div className="grid gap-6 sm:grid-cols-2">
+                {noticias.map((n) => (
+                  <article
+                    key={n.id}
+                    className="card-hover-lift reveal-on-scroll flex flex-col justify-between overflow-hidden rounded-2xl border border-earth-300/70 bg-white shadow-sm"
+                  >
+                    <div>
+                      {n.imagenUrl && (
+                        <div className="aspect-[16/9] w-full overflow-hidden bg-earth-100">
+                          <img
+                            src={n.imagenUrl}
+                            alt={n.titulo}
+                            className="h-full w-full object-cover transition duration-500 hover:scale-105"
+                          />
+                        </div>
+                      )}
+                      <div className="p-6">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="tag-float rounded-full bg-forest-100 px-2.5 py-0.5 text-[11px] font-semibold text-forest-900">
+                            {n.fuente === 'facebook' ? 'Facebook' : 'CasinoEspaña'}
+                          </span>
+                          <span className="text-xs font-semibold text-earth-700">
+                            {formatDate(n.fechaPublicacion)}
+                          </span>
+                        </div>
+                        <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
+                          {n.titulo}
+                        </h3>
+                        <p className="mt-2 line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-earth-800">
+                          {n.resumen}
+                        </p>
+                      </div>
+                    </div>
+                    {n.enlaceExterno && (
+                      <div className="border-t border-earth-200 px-6 py-3">
+                        <a
+                          href={n.enlaceExterno}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-forest-700 hover:underline"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          Ver publicación original
+                        </a>
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
-        )}
+
+          <div className="lg:col-span-5">
+            <div className="overflow-hidden rounded-2xl border border-earth-300/70 bg-white p-3 shadow-sm">
+              <div className="mb-2 flex items-center justify-between px-1">
+                <span className="text-xs font-bold uppercase tracking-[0.16em] text-forest-800">
+                  Muro oficial de Facebook
+                </span>
+                <a
+                  href="https://www.facebook.com/people/Asociaci%C3%B3n-Cultural-Casino-Espa%C3%B1a/61586673836986/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-forest-700 hover:underline"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  Abrir
+                </a>
+              </div>
+              <div className="flex justify-center overflow-hidden rounded-xl bg-earth-50">
+                <iframe
+                  title="Publicaciones de Asociación Cultural Casino España en Facebook"
+                  src="https://www.facebook.com/plugins/page.php?href=https%3A%2F%2Fwww.facebook.com%2Fpeople%2FAsociaci%25C3%25B3n-Cultural-Casino-Espa%25C3%25B1a%2F61586673836986%2F&tabs=timeline&width=500&height=560&small_header=true&adapt_container_width=true&hide_cover=false&show_facepile=false"
+                  width="500"
+                  height="560"
+                  style={{ border: 'none', overflow: 'hidden', maxWidth: '100%' }}
+                  scrolling="no"
+                  frameBorder={0}
+                  allowFullScreen
+                  allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                  loading="lazy"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* Galería Fotográfica con diseño asimétrico */}
