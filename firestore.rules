@@ -757,6 +757,25 @@ service cloud.firestore {
         && isOptionalStringUpTo(request.resource.data, 'updatedAt', 40);
     }
 
+    // 21. Noticias y publicaciones vinculadas a Facebook
+    match /noticias/{noticiaId} {
+      allow read: if resource.data.publica == true || isActiveUser();
+      allow create, update, delete: if hasAnyRole(['admin', 'secretario'])
+        && hasOnlyKeys(request.resource.data, [
+          'titulo', 'resumen', 'fuente', 'enlaceExterno', 'imagenUrl',
+          'publica', 'fechaPublicacion', 'creadoPorUid', 'creadoPorNombre'
+        ])
+        && isStringBetween(request.resource.data.titulo, 1, 200)
+        && isStringBetween(request.resource.data.resumen, 1, 3000)
+        && request.resource.data.fuente in ['casino', 'facebook']
+        && isOptionalStringUpTo(request.resource.data, 'enlaceExterno', 500)
+        && isOptionalStringUpTo(request.resource.data, 'imagenUrl', 1000000)
+        && request.resource.data.publica is bool
+        && isStringUpTo(request.resource.data.fechaPublicacion, 40)
+        && isStringUpTo(request.resource.data.creadoPorUid, 128)
+        && isStringUpTo(request.resource.data.creadoPorNombre, 200);
+    }
+
     // Denegar todo lo demás por defecto
     match /{document=**} {
       allow read, write: if false;

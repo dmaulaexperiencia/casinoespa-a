@@ -9,10 +9,12 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  ExternalLink,
   Image as ImageIcon,
   Landmark,
   LogIn,
   MapPin,
+  Newspaper,
   Sparkles,
   UserPlus,
   Users,
@@ -21,7 +23,7 @@ import {
 import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { translateError } from '../lib/errorMessages';
-import { createDocument, subscribeCollection, where } from '../services/firestoreService';
+import { createDocument, limit, orderBy, subscribeCollection, where } from '../services/firestoreService';
 import { sendSolicitudEmailNotification } from '../services/notificationService';
 import { getNextActiveOccurrence, getPeriodicidadLabel } from '../lib/recurrence';
 import { DEFAULT_WEB_CONTENIDO } from '../data/defaultWebContent';
@@ -29,6 +31,7 @@ import type {
   Actividad,
   EventoCalendario,
   FotoGaleria,
+  Noticia,
   PilarIcono,
   WebContenido,
 } from '../types/domain';
@@ -67,6 +70,7 @@ export function PublicHomePage() {
   const [eventos, setEventos] = useState<EventoCalendario[]>([]);
   const [actividades, setActividades] = useState<Actividad[]>([]);
   const [fotos, setFotos] = useState<FotoGaleria[]>([]);
+  const [noticias, setNoticias] = useState<Noticia[]>([]);
   const [webContenido, setWebContenido] = useState<Omit<WebContenido, 'id'>>(DEFAULT_WEB_CONTENIDO);
   const [activeHistoriaIdx, setActiveHistoriaIdx] = useState(0);
   const [selectedFoto, setSelectedFoto] = useState<FotoGaleria | null>(null);
@@ -200,7 +204,8 @@ export function PublicHomePage() {
         setEventos(upcoming);
       },
       undefined,
-      [where('visibilidad', '==', 'socios')]
+      // Limitado para reducir lecturas en el plan gratuito.
+      [where('visibilidad', '==', 'socios'), orderBy('fechaInicio', 'asc'), limit(30)]
     );
 
     const u2 = subscribeCollection<Actividad>(
@@ -217,7 +222,7 @@ export function PublicHomePage() {
         setActividades(upcoming);
       },
       undefined,
-      [where('estado', '==', 'publicada')]
+      [where('estado', '==', 'publicada'), orderBy('fechaInicio', 'desc'), limit(40)]
     );
 
     const u3 = subscribeCollection<FotoGaleria>(
@@ -226,10 +231,10 @@ export function PublicHomePage() {
         const sorted = [...items].sort((a, b) =>
           (b.fechaSubida || '').localeCompare(a.fechaSubida || '')
         );
-        setFotos(sorted.slice(0, 50));
+        setFotos(sorted.slice(0, 24));
       },
       undefined,
-      [where('publica', '==', true)]
+      [where('publica', '==', true), orderBy('fechaSubida', 'desc'), limit(24)]
     );
 
     const u4 = db
@@ -265,11 +270,24 @@ export function PublicHomePage() {
         })
       : () => {};
 
+    const u5 = subscribeCollection<Noticia>(
+      'noticias',
+      (items) => {
+        const sorted = [...items].sort((a, b) =>
+          (b.fechaPublicacion || '').localeCompare(a.fechaPublicacion || '')
+        );
+        setNoticias(sorted.slice(0, 6));
+      },
+      undefined,
+      [where('publica', '==', true)]
+    );
+
     return () => {
       u1();
       u2();
       u3();
       u4();
+      u5();
     };
   }, [configured]);
 
@@ -329,6 +347,13 @@ export function PublicHomePage() {
               className="transition hover:text-earth-700"
             >
               Agenda
+            </a>
+            <a
+              href="#noticias"
+              onClick={(e) => handleNavClick(e, 'noticias')}
+              className="transition hover:text-earth-700"
+            >
+              Noticias
             </a>
             <a
               href="#galeria"
@@ -787,6 +812,107 @@ export function PublicHomePage() {
             </div>
           )}
         </div>
+      </section>
+
+      {/* Actualidad y Noticias (integrado con Facebook) */}
+      <section id="noticias" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mb-10 flex flex-col justify-between gap-4 border-b border-forest-900/15 pb-6 sm:flex-row sm:items-end">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-[0.22em] text-earth-700">
+              Actualidad Social
+            </span>
+            <h2 className="mt-1.5 font-display text-4xl font-semibold text-forest-950 sm:text-5xl">
+              Noticias y Facebook
+            </h2>
+          </div>
+          <a
+            href="https://www.facebook.com/people/Asociaci%C3%B3n-Cultural-Casino-Espa%C3%B1a/61586673836986/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-full border border-forest-900/20 bg-white px-4 py-2 text-xs font-semibold text-forest-900 transition hover:bg-earth-100"
+          >
+            <ExternalLink className="h-3.5 w-3.5 text-forest-700" />
+            Seguir en Facebook
+          </a>
+        </div>
+
+        {noticias.length === 0 ? (
+          <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-earth-300/70 bg-white/85 p-8 text-center sm:flex-row sm:text-left">
+            <div className="flex items-center gap-4">
+              <div className="rounded-2xl bg-forest-100 p-3 text-forest-800">
+                <Newspaper className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="font-display text-2xl font-semibold text-forest-950">
+                  Asociación Cultural Casino España en Facebook
+                </h3>
+                <p className="mt-1 text-sm text-earth-800">
+                  Consulta nuestras últimas crónicas, actuaciones y comunicados en nuestra página
+                  oficial o publica novedades desde Administración → Noticias y Facebook.
+                </p>
+              </div>
+            </div>
+            <a
+              href="https://www.facebook.com/people/Asociaci%C3%B3n-Cultural-Casino-Espa%C3%B1a/61586673836986/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary shrink-0 rounded-full text-xs"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Ver publicaciones en Facebook
+            </a>
+          </div>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {noticias.map((n) => (
+              <article
+                key={n.id}
+                className="card-hover-lift reveal-on-scroll flex flex-col justify-between overflow-hidden rounded-2xl border border-earth-300/70 bg-white shadow-sm"
+              >
+                <div>
+                  {n.imagenUrl && (
+                    <div className="aspect-[16/9] w-full overflow-hidden bg-earth-100">
+                      <img
+                        src={n.imagenUrl}
+                        alt={n.titulo}
+                        className="h-full w-full object-cover transition duration-500 hover:scale-105"
+                      />
+                    </div>
+                  )}
+                  <div className="p-6">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="tag-float rounded-full bg-forest-100 px-2.5 py-0.5 text-[11px] font-semibold text-forest-900">
+                        {n.fuente === 'facebook' ? 'Facebook' : 'CasinoEspaña'}
+                      </span>
+                      <span className="text-xs font-semibold text-earth-700">
+                        {formatDate(n.fechaPublicacion)}
+                      </span>
+                    </div>
+                    <h3 className="mt-3 font-display text-2xl font-semibold text-forest-950">
+                      {n.titulo}
+                    </h3>
+                    <p className="mt-2 line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-earth-800">
+                      {n.resumen}
+                    </p>
+                  </div>
+                </div>
+                {n.enlaceExterno && (
+                  <div className="border-t border-earth-200 px-6 py-3">
+                    <a
+                      href={n.enlaceExterno}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-forest-700 hover:underline"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Ver publicación original
+                    </a>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Galería Fotográfica con diseño asimétrico */}

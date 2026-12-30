@@ -97,6 +97,11 @@ const MODULE_POLICIES: Record<ModuleKey, ModulePolicy> = {
     write: ['admin', 'secretario'],
     remove: ['admin'],
   },
+  noticias: {
+    read: ['admin', 'secretario', 'tesorero', 'socio'],
+    write: ['admin', 'secretario'],
+    remove: ['admin', 'secretario'],
+  },
 };
 
 export function isStaffRole(role: Role | undefined): role is 'admin' | 'tesorero' | 'secretario' {
