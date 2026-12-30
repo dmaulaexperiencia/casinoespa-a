@@ -65,11 +65,15 @@ export function ContabilidadPage() {
         title="Contabilidad General"
         subtitle="Libro diario de movimientos económicos (Debe y Haber)"
         actions={
-          canWrite('contabilidad') && (
+          canWrite('contabilidad') ? (
             <button type="button" onClick={() => setModalOpen(true)} className="btn-primary">
               <Plus className="h-4 w-4" />
               Nuevo asiento
             </button>
+          ) : (
+            <span className="rounded-full border border-earth-300 bg-earth-100 px-3 py-1 text-xs font-semibold text-earth-800">
+              Solo lectura
+            </span>
           )
         }
       />

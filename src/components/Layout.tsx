@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { canSeeModuleInAdmin } from '../lib/permissions';
 import { ROLE_LABELS, type ModuleKey } from '../types/domain';
 
 interface NavItem {
@@ -59,11 +60,11 @@ const NAV_ITEMS: NavItem[] = [
 const GROUPS: NavItem['group'][] = ['Principal', 'Social', 'Economía', 'Gobernanza'];
 
 export function Layout() {
-  const { profile, signOut, canRead } = useAuth();
+  const { profile, signOut } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
 
-  const visibleItems = NAV_ITEMS.filter((item) => canRead(item.module));
+  const visibleItems = NAV_ITEMS.filter((item) => canSeeModuleInAdmin(profile?.role, item.module));
 
   const renderSidebarContent = () => (
     <div className="flex h-full flex-col bg-forest-950 text-earth-100">

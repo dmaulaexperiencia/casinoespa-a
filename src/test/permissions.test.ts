@@ -4,6 +4,7 @@ import {
   canAccessModule,
   canDeleteInModule,
   canManageInscripciones,
+  canSeeModuleInAdmin,
   canViewDocument,
   canViewJuntaEvents,
   canWriteModule,
@@ -99,17 +100,50 @@ describe('Matriz de permisos por rol (RBAC)', () => {
     expect(canDeleteInModule('tesorero', 'contabilidad')).toBe(false);
   });
 
-  it('secretario gestiona socios, solicitudes, actividades, calendario y documentación pero no contabilidad', () => {
+  it('secretario gestiona socios, solicitudes, actividades, calendario y documentación y ve contabilidad en solo lectura', () => {
     expect(canWriteModule('secretario', 'socios')).toBe(true);
     expect(canWriteModule('secretario', 'solicitudes')).toBe(true);
     expect(canWriteModule('secretario', 'actividades')).toBe(true);
     expect(canWriteModule('secretario', 'calendario')).toBe(true);
     expect(canWriteModule('secretario', 'documentacion')).toBe(true);
 
-    expect(canAccessModule('secretario', 'contabilidad')).toBe(false);
+    expect(canAccessModule('secretario', 'contabilidad')).toBe(true);
+    expect(canSeeModuleInAdmin('secretario', 'contabilidad')).toBe(true);
+    expect(canWriteModule('secretario', 'contabilidad')).toBe(false);
+    expect(canDeleteInModule('secretario', 'contabilidad')).toBe(false);
+
     expect(canAccessModule('secretario', 'ingresos')).toBe(false);
     expect(canAccessModule('secretario', 'gastos')).toBe(false);
     expect(canWriteModule('secretario', 'usuarios')).toBe(false);
+    expect(canSeeModuleInAdmin('secretario', 'usuarios')).toBe(false);
+    expect(canSeeModuleInAdmin('secretario', 'subvenciones')).toBe(false);
+  });
+
+  it('canSeeModuleInAdmin oculta módulos sin permiso de administración salvo excepciones', () => {
+    expect(canSeeModuleInAdmin(undefined, 'dashboard')).toBe(false);
+
+    // Socio no ve módulos de administración que no gestiona
+    expect(canSeeModuleInAdmin('socio', 'dashboard')).toBe(true);
+    expect(canSeeModuleInAdmin('socio', 'galeria')).toBe(false);
+    expect(canSeeModuleInAdmin('socio', 'web_contenido')).toBe(false);
+    expect(canSeeModuleInAdmin('socio', 'categorias')).toBe(false);
+    expect(canSeeModuleInAdmin('socio', 'calendario')).toBe(false);
+    expect(canSeeModuleInAdmin('socio', 'actividades')).toBe(false);
+    expect(canSeeModuleInAdmin('socio', 'documentacion')).toBe(false);
+    expect(canSeeModuleInAdmin('socio', 'contabilidad')).toBe(false);
+
+    // Tesorero no ve módulos que no administra
+    expect(canSeeModuleInAdmin('tesorero', 'contabilidad')).toBe(true);
+    expect(canSeeModuleInAdmin('tesorero', 'calendario')).toBe(false);
+    expect(canSeeModuleInAdmin('tesorero', 'actividades')).toBe(false);
+    expect(canSeeModuleInAdmin('tesorero', 'inscripciones')).toBe(false);
+    expect(canSeeModuleInAdmin('tesorero', 'galeria')).toBe(false);
+    expect(canSeeModuleInAdmin('tesorero', 'web_contenido')).toBe(false);
+
+    // Admin ve todos los módulos incluyendo auditoría
+    for (const mod of allModules) {
+      expect(canSeeModuleInAdmin('admin', mod)).toBe(true);
+    }
   });
 
   it('visibilidad documental respeta los niveles por rol', () => {

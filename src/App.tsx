@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { canSeeModuleInAdmin } from './lib/permissions';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -30,8 +31,8 @@ function ProtectedModule({
   module: ModuleKey;
   children: React.ReactNode;
 }) {
-  const { canRead } = useAuth();
-  if (!canRead(module)) {
+  const { profile } = useAuth();
+  if (!canSeeModuleInAdmin(profile?.role, module)) {
     return <Navigate to="/panel" replace />;
   }
   return <>{children}</>;

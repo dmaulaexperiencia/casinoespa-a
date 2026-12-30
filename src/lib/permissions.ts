@@ -48,7 +48,7 @@ const MODULE_POLICIES: Record<ModuleKey, ModulePolicy> = {
     remove: ['admin', 'secretario'],
   },
   contabilidad: {
-    read: ['admin', 'tesorero'],
+    read: ['admin', 'tesorero', 'secretario'],
     write: ['admin', 'tesorero'],
     remove: ['admin'],
   },
@@ -106,6 +106,14 @@ export function isStaffRole(role: Role | undefined): role is 'admin' | 'tesorero
 export function canAccessModule(role: Role | undefined, module: ModuleKey): boolean {
   if (!role) return false;
   return MODULE_POLICIES[module].read.includes(role);
+}
+
+export function canSeeModuleInAdmin(role: Role | undefined, module: ModuleKey): boolean {
+  if (!role) return false;
+  if (module === 'dashboard') return canAccessModule(role, 'dashboard');
+  if (module === 'auditoria') return canAccessModule(role, 'auditoria');
+  if (module === 'contabilidad' && role === 'secretario') return true;
+  return canWriteModule(role, module);
 }
 
 export function canManageInscripciones(role: Role | undefined): boolean {

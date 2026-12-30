@@ -420,7 +420,7 @@ service cloud.firestore {
 
     // 8. Contabilidad (asientos contables)
     match /contabilidad/{asientoId} {
-      allow read: if hasAnyRole(['admin', 'tesorero']);
+      allow read: if hasAnyRole(['admin', 'tesorero', 'secretario']);
       allow create, update: if hasAnyRole(['admin', 'tesorero'])
         && hasOnlyKeys(request.resource.data, [
           'fecha', 'concepto', 'tipo', 'cuenta', 'importe',
