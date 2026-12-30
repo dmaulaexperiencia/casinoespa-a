@@ -21,7 +21,6 @@ import { AuditoriaPage } from './pages/AuditoriaPage';
 import { PublicHomePage } from './pages/PublicHomePage';
 import { GaleriaAdminPage } from './pages/GaleriaAdminPage';
 import { WebContenidoAdminPage } from './pages/WebContenidoAdminPage';
-import { NoticiasAdminPage } from './pages/NoticiasAdminPage';
 import type { ModuleKey } from './types/domain';
 
 function ProtectedModule({
@@ -123,14 +122,6 @@ function AppRoutes() {
             element={
               <ProtectedModule module="galeria">
                 <GaleriaAdminPage />
-              </ProtectedModule>
-            }
-          />
-          <Route
-            path="/noticias"
-            element={
-              <ProtectedModule module="noticias">
-                <NoticiasAdminPage />
               </ProtectedModule>
             }
           />

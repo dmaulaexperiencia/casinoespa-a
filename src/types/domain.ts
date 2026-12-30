@@ -18,8 +18,7 @@ export type ModuleKey =
   | 'informes'
   | 'auditoria'
   | 'galeria'
-  | 'web_contenido'
-  | 'noticias';
+  | 'web_contenido';
 
 export interface UserProfile {
   id: string;
@@ -272,19 +271,6 @@ export interface ActividadDiaria {
   detalle: string;
   horario: string;
   activa: boolean;
-}
-
-export interface Noticia {
-  id: string;
-  titulo: string;
-  resumen: string;
-  fuente: 'casino' | 'facebook';
-  enlaceExterno?: string;
-  imagenUrl?: string;
-  publica: boolean;
-  fechaPublicacion: string;
-  creadoPorUid: string;
-  creadoPorNombre: string;
 }
 
 export interface WebContenido {

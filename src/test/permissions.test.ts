@@ -31,7 +31,6 @@ describe('Matriz de permisos por rol (RBAC)', () => {
     'auditoria',
     'galeria',
     'web_contenido',
-    'noticias',
   ];
 
   it('deniega todo acceso si el rol es undefined', () => {
