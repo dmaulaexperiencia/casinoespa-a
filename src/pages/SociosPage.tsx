@@ -3,7 +3,9 @@ import {
   AlertCircle,
   CheckCircle2,
   CreditCard,
+  Download,
   Edit3,
+  MessageCircle,
   Plus,
   Receipt,
   Search,
@@ -13,8 +15,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { translateError } from '../lib/errorMessages';
+import { buildWhatsAppPhoneUrl, downloadCsvFile } from '../lib/calendarExport';
 import {
   createDocument,
+  limit,
   orderBy,
   removeDocument,
   subscribeCollection,
@@ -94,13 +98,14 @@ export function SociosPage() {
     useState<NonNullable<CuotaSocio['metodoPago']>>('transferencia');
 
   useEffect(() => {
-    const u1 = subscribeCollection<Socio>('socios', setSocios, undefined, [orderBy('apellidos')]);
+    const u1 = subscribeCollection<Socio>('socios', setSocios, undefined, [orderBy('apellidos'), limit(500)]);
     const u2 = subscribeCollection<CategoriaDinamica>('categorias', (cats) =>
       setCategorias(cats.filter((c) => c.ambito === 'socios' && c.activa))
     );
     const u3 = subscribeCollection<TarifaCuota>('tarifas_cuota', setTarifas);
     const u4 = subscribeCollection<CuotaSocio>('cuotas', setCuotas, undefined, [
       orderBy('periodo', 'desc'),
+      limit(400),
     ]);
     return () => {
       u1();
@@ -374,6 +379,18 @@ export function SociosPage() {
     }
   };
 
+  const handleExportAdeudos = () => {
+    const conAdeudos = socios.filter((s) => (resumenPorSocio.get(s.id)?.pendientesCount ?? 0) > 0);
+    downloadCsvFile(
+      'casino-espana-adeudos.csv',
+      ['Numero Socio', 'Nombre', 'Apellidos', 'Telefono', 'Email', 'Cuotas Pendientes', 'Total Adeudado'],
+      conAdeudos.map((s) => {
+        const res = resumenPorSocio.get(s.id) ?? { adeudado: 0, pendientesCount: 0 };
+        return [s.numeroSocio, s.nombre, s.apellidos, s.telefono, s.email, res.pendientesCount, res.adeudado];
+      })
+    );
+  };
+
   const openCuotasSocio = (socio: Socio) => {
     setCuotasSocio(socio);
     setNuevoPeriodo(CURRENT_MONTH);
@@ -492,6 +509,14 @@ export function SociosPage() {
                 >
                   <Tag className="h-4 w-4" />
                   Tarifas y ofertas
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportAdeudos}
+                  className="btn-secondary"
+                >
+                  <Download className="h-4 w-4" />
+                  Exportar adeudos CSV
                 </button>
                 <button
                   type="button"
@@ -655,6 +680,20 @@ export function SociosPage() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
+                          {canManageCuotas && res.pendientesCount > 0 && s.telefono && (
+                            <a
+                              href={buildWhatsAppPhoneUrl(
+                                s.telefono,
+                                `Hola ${s.nombre}, te recordamos desde el Centro Cultural Casino España que tienes ${res.pendientesCount} ${res.pendientesCount === 1 ? 'cuota pendiente' : 'cuotas pendientes'} por un total de ${formatCurrency(res.adeudado)}. ¡Muchas gracias!`
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rounded-lg p-1.5 text-emerald-700 hover:bg-emerald-50"
+                              title="Recordar pago por WhatsApp"
+                            >
+                              <MessageCircle className="h-4 w-4" />
+                            </a>
+                          )}
                           {canManageCuotas && (
                             <button
                               type="button"

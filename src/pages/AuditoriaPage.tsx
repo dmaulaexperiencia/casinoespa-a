@@ -1,47 +1,91 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
-import { orderBy, subscribeCollection } from '../services/firestoreService';
+import { Search, ShieldCheck } from 'lucide-react';
+import { limit, orderBy, subscribeCollection } from '../services/firestoreService';
 import type { AuditLog } from '../types/domain';
 import { EmptyState, formatDate, PageHeader, StatusBadge } from '../components/ui';
 
 export function AuditoriaPage() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [moduloFilter, setModuloFilter] = useState<string>('todos');
+  const [accionFilter, setAccionFilter] = useState<string>('todas');
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
-    return subscribeCollection<AuditLog>('auditoria', setLogs, undefined, [orderBy('fecha', 'desc')]);
+    // Límite para no leer el histórico completo en cada carga (plan gratuito).
+    return subscribeCollection<AuditLog>('auditoria', setLogs, undefined, [
+      orderBy('fecha', 'desc'),
+      limit(200),
+    ]);
   }, []);
 
-  const filtered = useMemo(
-    () => logs.filter((l) => moduloFilter === 'todos' || l.modulo === moduloFilter),
-    [logs, moduloFilter]
-  );
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return logs.filter((l) => {
+      if (moduloFilter !== 'todos' && l.modulo !== moduloFilter) return false;
+      if (accionFilter !== 'todas' && l.accion !== accionFilter) return false;
+      if (q) {
+        const hay = `${l.actorEmail} ${l.actorRole} ${l.modulo} ${l.detalle}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [logs, moduloFilter, accionFilter, search]);
 
   return (
     <div>
       <PageHeader
         title="Registro de Auditoría"
         subtitle="Trazabilidad inmutable de operaciones críticas por usuario, rol y módulo"
-        actions={
-          <select
-            value={moduloFilter}
-            onChange={(e) => setModuloFilter(e.target.value)}
-            className="input-field w-48"
-          >
-            <option value="todos">Todos los módulos</option>
-            <option value="socios">Socios</option>
-            <option value="solicitudes">Solicitudes</option>
-            <option value="usuarios">Usuarios</option>
-            <option value="contabilidad">Contabilidad</option>
-            <option value="ingresos">Ingresos</option>
-            <option value="gastos">Gastos</option>
-            <option value="subvenciones">Subvenciones</option>
-            <option value="presupuestos">Presupuestos</option>
-            <option value="documentacion">Documentación</option>
-            <option value="informes">Informes</option>
-          </select>
-        }
       />
+
+      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-earth-600" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar usuario o detalle..."
+            className="input-field pl-9"
+          />
+        </div>
+        <select
+          value={moduloFilter}
+          onChange={(e) => setModuloFilter(e.target.value)}
+          className="input-field"
+        >
+          <option value="todos">Todos los módulos</option>
+          <option value="socios">Socios</option>
+          <option value="solicitudes">Solicitudes</option>
+          <option value="usuarios">Usuarios</option>
+          <option value="calendario">Calendario</option>
+          <option value="actividades">Actividades</option>
+          <option value="inscripciones">Inscripciones</option>
+          <option value="contabilidad">Contabilidad</option>
+          <option value="ingresos">Ingresos</option>
+          <option value="gastos">Gastos</option>
+          <option value="subvenciones">Subvenciones</option>
+          <option value="presupuestos">Presupuestos</option>
+          <option value="documentacion">Documentación</option>
+          <option value="informes">Informes</option>
+          <option value="galeria">Galería</option>
+          <option value="web_contenido">Contenido Web</option>
+        </select>
+        <select
+          value={accionFilter}
+          onChange={(e) => setAccionFilter(e.target.value)}
+          className="input-field"
+        >
+          <option value="todas">Todas las acciones</option>
+          <option value="crear">Crear</option>
+          <option value="editar">Editar</option>
+          <option value="eliminar">Eliminar</option>
+          <option value="aprobar">Aprobar</option>
+          <option value="rechazar">Rechazar</option>
+          <option value="exportar">Exportar</option>
+          <option value="acceso">Acceso</option>
+        </select>
+      </div>
 
       {filtered.length === 0 ? (
         <EmptyState

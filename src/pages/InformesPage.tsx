@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BarChart3, Download, FileSpreadsheet, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { downloadCsvFile } from '../lib/calendarExport';
 import {
   createDocument,
   orderBy,
@@ -18,17 +19,7 @@ import type {
 } from '../types/domain';
 import { formatCurrency, formatDate, PageHeader, StatCard } from '../components/ui';
 
-function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
-  const escape = (v: string | number) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const csv = [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n');
-  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
+const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
 export function InformesPage() {
   const { profile, canRead, canDelete, auditActor } = useAuth();
@@ -38,6 +29,7 @@ export function InformesPage() {
   const [subvenciones, setSubvenciones] = useState<Subvencion[]>([]);
   const [actividades, setActividades] = useState<Actividad[]>([]);
   const [informes, setInformes] = useState<InformeGuardado[]>([]);
+  const [chartYear, setChartYear] = useState(String(new Date().getFullYear()));
 
   useEffect(() => {
     const unsubs: Array<() => void> = [];
@@ -58,8 +50,37 @@ export function InformesPage() {
   const totalGastos = gastos.reduce((acc, g) => acc + (g.importe || 0), 0);
   const totalSubvenciones = subvenciones.reduce((acc, s) => acc + (s.importeConcedido || 0), 0);
 
+  const availableYears = useMemo(() => {
+    const years = new Set<string>([String(new Date().getFullYear())]);
+    ingresos.forEach((i) => i.fecha && years.add(i.fecha.slice(0, 4)));
+    gastos.forEach((g) => g.fecha && years.add(g.fecha.slice(0, 4)));
+    return Array.from(years).sort((a, b) => b.localeCompare(a));
+  }, [ingresos, gastos]);
+
+  const monthlySeries = useMemo(() => {
+    const data = MESES.map((label) => ({ label, ingresos: 0, gastos: 0 }));
+    for (const i of ingresos) {
+      if (String(i.fecha || '').startsWith(chartYear)) {
+        const m = Number(i.fecha.slice(5, 7)) - 1;
+        if (m >= 0 && m < 12) data[m].ingresos += i.importe || 0;
+      }
+    }
+    for (const g of gastos) {
+      if (String(g.fecha || '').startsWith(chartYear)) {
+        const m = Number(g.fecha.slice(5, 7)) - 1;
+        if (m >= 0 && m < 12) data[m].gastos += g.importe || 0;
+      }
+    }
+    return data;
+  }, [ingresos, gastos, chartYear]);
+
+  const maxMonthlyValue = Math.max(
+    1,
+    ...monthlySeries.map((d) => Math.max(d.ingresos, d.gastos))
+  );
+
   const exportSocios = async () => {
-    downloadCsv(
+    downloadCsvFile(
       'casino-espana-socios.csv',
       ['Numero', 'Nombre', 'Apellidos', 'DNI', 'Email', 'Estado', 'Cuota'],
       socios.map((s) => [s.numeroSocio, s.nombre, s.apellidos, s.dni, s.email, s.estado, s.cuotaMensual])
@@ -74,7 +95,7 @@ export function InformesPage() {
       ...ingresos.map((i) => ['Ingreso', i.fecha, i.concepto, i.metodoPago, i.estado, i.importe]),
       ...gastos.map((g) => ['Gasto', g.fecha, g.concepto, g.metodoPago, g.estado, -g.importe]),
     ];
-    downloadCsv(
+    downloadCsvFile(
       'casino-espana-economico.csv',
       ['Tipo', 'Fecha', 'Concepto', 'Metodo', 'Estado', 'Importe'],
       rows
@@ -156,6 +177,63 @@ export function InformesPage() {
           />
         )}
       </div>
+
+      {(canRead('ingresos') || canRead('gastos')) && (
+        <div className="card-elegant mb-8 p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-2xl font-semibold text-forest-950">
+                Comparativa Mensual: Ingresos vs. Gastos
+              </h2>
+              <div className="mt-1 flex items-center gap-4 text-xs text-earth-700">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-forest-700" />
+                  Ingresos
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-earth-500" />
+                  Gastos
+                </span>
+              </div>
+            </div>
+            <select
+              value={chartYear}
+              onChange={(e) => setChartYear(e.target.value)}
+              className="input-field w-28 py-1.5 text-sm"
+            >
+              {availableYears.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-6 gap-2 sm:grid-cols-12">
+            {monthlySeries.map((d) => {
+              const incH = Math.round((d.ingresos / maxMonthlyValue) * 100);
+              const gasH = Math.round((d.gastos / maxMonthlyValue) * 100);
+              return (
+                <div key={d.label} className="flex flex-col items-center gap-1">
+                  <div
+                    className="flex h-36 w-full items-end justify-center gap-1 rounded-lg bg-earth-100/50 px-1 pt-2"
+                    title={`${d.label} ${chartYear} — Ingresos: ${formatCurrency(d.ingresos)} | Gastos: ${formatCurrency(d.gastos)}`}
+                  >
+                    <div
+                      className="w-2.5 rounded-t bg-forest-700 transition-all"
+                      style={{ height: `${Math.max(d.ingresos > 0 ? 4 : 0, incH)}%` }}
+                    />
+                    <div
+                      className="w-2.5 rounded-t bg-earth-500 transition-all"
+                      style={{ height: `${Math.max(d.gastos > 0 ? 4 : 0, gasH)}%` }}
+                    />
+                  </div>
+                  <span className="text-[11px] font-semibold text-earth-700">{d.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="card-elegant p-6">
         <h2 className="mb-4 font-display text-2xl font-semibold text-forest-950">

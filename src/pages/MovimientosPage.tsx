@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Plus, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Plus, Search, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   createDocument,
+  limit,
   orderBy,
   removeDocument,
   subscribeCollection,
@@ -22,6 +23,10 @@ export function MovimientosPage({ kind }: { kind: 'ingreso' | 'gasto' }) {
   const [categorias, setCategorias] = useState<CategoriaDinamica[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
 
+  const [search, setSearch] = useState('');
+  const [periodoFilter, setPeriodoFilter] = useState('todos');
+  const [estadoFilter, setEstadoFilter] = useState('todos');
+
   const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10));
   const [concepto, setConcepto] = useState('');
   const [proveedor, setProveedor] = useState('');
@@ -35,6 +40,7 @@ export function MovimientosPage({ kind }: { kind: 'ingreso' | 'gasto' }) {
   useEffect(() => {
     const u1 = subscribeCollection<Movimiento>(collectionName, setItems, undefined, [
       orderBy('fecha', 'desc'),
+      limit(300),
     ]);
     const u2 = subscribeCollection<CategoriaDinamica>('categorias', (cats) =>
       setCategorias(cats.filter((c) => c.ambito === collectionName && c.activa))
@@ -45,7 +51,34 @@ export function MovimientosPage({ kind }: { kind: 'ingreso' | 'gasto' }) {
     };
   }, [collectionName]);
 
-  const total = items.reduce((acc, i) => acc + (i.importe || 0), 0);
+  const periodosDisponibles = useMemo(() => {
+    const set = new Set<string>();
+    items.forEach((i) => {
+      if (i.fecha && i.fecha.length >= 7) set.add(i.fecha.slice(0, 7));
+    });
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items.filter((item) => {
+      if (periodoFilter !== 'todos' && !String(item.fecha || '').startsWith(periodoFilter)) {
+        return false;
+      }
+      if (estadoFilter !== 'todos' && item.estado !== estadoFilter) {
+        return false;
+      }
+      if (q) {
+        const prov = !isIngreso ? (item as Gasto).proveedor || '' : '';
+        if (!`${item.concepto} ${prov} ${item.metodoPago}`.toLowerCase().includes(q)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [items, search, periodoFilter, estadoFilter, isIngreso]);
+
+  const total = filteredItems.reduce((acc, i) => acc + (i.importe || 0), 0);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,17 +154,53 @@ export function MovimientosPage({ kind }: { kind: 'ingreso' | 'gasto' }) {
         }
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label={isIngreso ? 'Total Ingresos' : 'Total Gastos'}
           value={formatCurrency(total)}
-          hint={`${items.length} movimientos`}
+          hint={`${filteredItems.length} de ${items.length} movimientos`}
           icon={isIngreso ? <TrendingUp className="h-5 w-5" /> : <TrendingDown className="h-5 w-5" />}
           tone={isIngreso ? 'forest' : 'earth'}
         />
       </div>
 
-      {items.length === 0 ? (
+      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-earth-600" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={isIngreso ? 'Buscar concepto o método...' : 'Buscar concepto, proveedor...'}
+            className="input-field pl-9"
+          />
+        </div>
+        <select
+          value={periodoFilter}
+          onChange={(e) => setPeriodoFilter(e.target.value)}
+          className="input-field"
+        >
+          <option value="todos">Todos los meses</option>
+          {periodosDisponibles.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+        <select
+          value={estadoFilter}
+          onChange={(e) => setEstadoFilter(e.target.value)}
+          className="input-field"
+        >
+          <option value="todos">Todos los estados</option>
+          <option value={isIngreso ? 'cobrado' : 'pagado'}>
+            {isIngreso ? 'Cobrado' : 'Pagado'}
+          </option>
+          <option value="pendiente">Pendiente</option>
+        </select>
+      </div>
+
+      {filteredItems.length === 0 ? (
         <EmptyState
           title={`Sin ${collectionName}`}
           description={`Aún no hay ${collectionName} registrados.`}
@@ -153,7 +222,7 @@ export function MovimientosPage({ kind }: { kind: 'ingreso' | 'gasto' }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-earth-200/70">
-                {items.map((item) => (
+                {filteredItems.map((item) => (
                   <tr key={item.id} className="hover:bg-earth-50/70">
                     <td className="px-4 py-3 text-earth-700">{formatDate(item.fecha)}</td>
                     <td className="px-4 py-3 font-medium text-forest-950">{item.concepto}</td>
