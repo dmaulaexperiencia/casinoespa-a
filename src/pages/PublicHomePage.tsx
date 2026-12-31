@@ -8,11 +8,16 @@ import {
   BookOpen,
   Calendar,
   CheckCircle2,
+  ChevronDown,
   Clock,
+  ExternalLink,
+  HelpCircle,
   Image as ImageIcon,
   Landmark,
   LogIn,
   MapPin,
+  MessageCircle,
+  ShieldCheck,
   Sparkles,
   UserPlus,
   Users,
@@ -21,6 +26,7 @@ import {
 import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { translateError } from '../lib/errorMessages';
+import { buildWhatsAppShareUrl } from '../lib/calendarExport';
 import { createDocument, limit, orderBy, subscribeCollection, where } from '../services/firestoreService';
 import { sendSolicitudEmailNotification } from '../services/notificationService';
 import { getNextActiveOccurrence, getPeriodicidadLabel } from '../lib/recurrence';
@@ -40,6 +46,34 @@ import {
   Modal,
   StatusBadge,
 } from '../components/ui';
+
+const MAPS_URL =
+  'https://www.google.com/maps/search/?api=1&query=Paseo+de+la+Ribera,+Ayamonte,+Huelva';
+const MAPS_EMBED_URL =
+  'https://maps.google.com/maps?q=Paseo+de+la+Ribera,+Ayamonte,+Huelva&t=&z=16&ie=UTF8&iwloc=&output=embed';
+
+const FAQ_ITEMS = [
+  {
+    pregunta: '¿Cómo funciona la cuota de socio?',
+    respuesta:
+      'La cuota general es de 10 €/mes. Además, la entidad puede aplicar tarifas o promociones específicas (como oferta de bienvenida o tarifa de grupo/familiar) según acuerdo de la Junta Directiva. Desde el Área de Socios podrás consultar el estado de tus cuotas en todo momento.',
+  },
+  {
+    pregunta: '¿Qué ventajas tiene hacerse socio?',
+    respuesta:
+      'Como socio disfrutas de acceso diario a los salones nobles (billar, ajedrez, dominó y tertulia), uso de la biblioteca, participación en campeonatos y actividades reservadas a socios, precios preferentes en eventos y acceso al Área Privada de Socios.',
+  },
+  {
+    pregunta: '¿Cómo puedo reservar un salón o proponer una actividad?',
+    respuesta:
+      'La disponibilidad y reserva de salones para reuniones, celebraciones o actividades culturales se gestiona a través de Secretaría o la Junta Directiva en horario de apertura, indicando la fecha prevista y el tipo de evento.',
+  },
+  {
+    pregunta: '¿Cómo es el proceso de alta?',
+    respuesta:
+      'Solo tienes que completar el formulario de solicitud en esta página. Secretaría revisará tus datos, se pondrá en contacto contigo para confirmar el alta y, una vez aprobada, podrás acceder al Área de Socios.',
+  },
+];
 
 function renderPilarIcon(icono: PilarIcono) {
   switch (icono) {
@@ -71,6 +105,8 @@ export function PublicHomePage() {
   const [activeHistoriaIdx, setActiveHistoriaIdx] = useState(0);
   const [selectedFoto, setSelectedFoto] = useState<FotoGaleria | null>(null);
   const [inscripcionAct, setInscripcionAct] = useState<Actividad | null>(null);
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+  const [rgpdModalOpen, setRgpdModalOpen] = useState(false);
   const [scrollY, setScrollY] = useState(0);
   const [isFadingNav, setIsFadingNav] = useState(false);
 
@@ -154,6 +190,7 @@ export function PublicHomePage() {
     direccion: '',
     motivo: '',
   });
+  const [aceptaRgpd, setAceptaRgpd] = useState(false);
   const [sendingSolicitud, setSendingSolicitud] = useState(false);
   const [solicitudEnviada, setSolicitudEnviada] = useState(false);
   const [solicitudError, setSolicitudError] = useState<string | null>(null);
@@ -161,6 +198,12 @@ export function PublicHomePage() {
   const handleSolicitudSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSolicitudError(null);
+    if (!aceptaRgpd) {
+      setSolicitudError(
+        'Debes aceptar la Política de Privacidad y el tratamiento de datos (RGPD) para enviar la solicitud.'
+      );
+      return;
+    }
     setSendingSolicitud(true);
     try {
       const nuevaSolicitud = {
@@ -173,6 +216,7 @@ export function PublicHomePage() {
       await createDocument('solicitudes', nuevaSolicitud);
       await sendSolicitudEmailNotification(nuevaSolicitud);
       setSolicitudEnviada(true);
+      setAceptaRgpd(false);
       setSocioForm({
         nombre: '',
         apellidos: '',
@@ -337,6 +381,13 @@ export function PublicHomePage() {
               className="transition hover:text-earth-700"
             >
               Galería
+            </a>
+            <a
+              href="#faq"
+              onClick={(e) => handleNavClick(e, 'faq')}
+              className="transition hover:text-earth-700"
+            >
+              FAQ
             </a>
             <a
               href="#hacerse-socio"
@@ -718,6 +769,17 @@ export function PublicHomePage() {
                           Apuntarse a la actividad
                         </button>
                       )}
+                      <a
+                        href={buildWhatsAppShareUrl(
+                          `📅 ${act.titulo}\n🗓 ${formatDateTime(act.fechaInicio)}\n📍 ${act.ubicacion || 'Centro Cultural Casino España, Ayamonte'}\nMás información en https://casinoespana.web.app/#eventos`
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        Compartir en WhatsApp
+                      </a>
                     </div>
                   </article>
                 );
@@ -740,10 +802,23 @@ export function PublicHomePage() {
                     </h3>
                     <p className="mt-2 text-sm leading-relaxed text-earth-800">{ev.descripcion}</p>
                   </div>
-                  <p className="mt-4 flex items-center gap-1.5 border-t border-earth-200 pt-3 text-xs font-medium text-forest-800">
-                    <MapPin className="h-3.5 w-3.5 text-earth-700" />
-                    {ev.ubicacion}
-                  </p>
+                  <div className="mt-4 space-y-3 border-t border-earth-200 pt-3">
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-forest-800">
+                      <MapPin className="h-3.5 w-3.5 text-earth-700" />
+                      {ev.ubicacion}
+                    </p>
+                    <a
+                      href={buildWhatsAppShareUrl(
+                        `📅 ${ev.titulo}\n🗓 ${formatDateTime(ev.fechaInicio)}\n📍 ${ev.ubicacion || 'Centro Cultural Casino España, Ayamonte'}\nMás información en https://casinoespana.web.app/#eventos`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Compartir en WhatsApp
+                    </a>
+                  </div>
                 </article>
               ))}
             </div>
@@ -849,6 +924,57 @@ export function PublicHomePage() {
               ))}
             </div>
           )}
+        </div>
+      </section>
+
+      {/* Preguntas frecuentes (FAQ) para nuevos socios */}
+      <section id="faq" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mb-10 flex flex-col justify-between gap-4 border-b border-forest-900/15 pb-6 md:flex-row md:items-end">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.22em] text-earth-700">
+              <HelpCircle className="h-3.5 w-3.5" />
+              Información Práctica
+            </span>
+            <h2 className="mt-1.5 font-display text-4xl font-semibold text-forest-950 sm:text-5xl">
+              Preguntas Frecuentes
+            </h2>
+          </div>
+          <p className="max-w-sm text-xs leading-relaxed text-earth-800 sm:text-sm">
+            Todo lo que necesitas saber sobre cuotas, ventajas y el uso de nuestros salones.
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          {FAQ_ITEMS.map((item, idx) => {
+            const isOpen = openFaqIdx === idx;
+            return (
+              <div
+                key={item.pregunta}
+                className="overflow-hidden rounded-2xl border border-earth-300/70 bg-white shadow-sm"
+              >
+                <button
+                  type="button"
+                  onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                  aria-expanded={isOpen}
+                  className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left transition hover:bg-earth-50/70"
+                >
+                  <span className="font-display text-xl font-semibold text-forest-950 sm:text-2xl">
+                    {item.pregunta}
+                  </span>
+                  <ChevronDown
+                    className={`h-5 w-5 shrink-0 text-forest-700 transition-transform duration-200 ${
+                      isOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {isOpen && (
+                  <div className="border-t border-earth-200/70 px-6 py-4 text-sm leading-relaxed text-earth-800">
+                    {item.respuesta}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -990,10 +1116,34 @@ export function PublicHomePage() {
                       placeholder="Cuéntanos brevemente tu interés en formar parte de CasinoEspaña..."
                     />
                   </div>
+                  <div className="sm:col-span-2">
+                    <label className="flex items-start gap-2.5 rounded-xl border border-earth-200 bg-earth-50/70 p-3 text-xs leading-relaxed text-earth-900">
+                      <input
+                        type="checkbox"
+                        required
+                        checked={aceptaRgpd}
+                        onChange={(e) => setAceptaRgpd(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-earth-400 text-forest-700 focus:ring-forest-600"
+                      />
+                      <span>
+                        He leído y acepto el{' '}
+                        <button
+                          type="button"
+                          onClick={() => setRgpdModalOpen(true)}
+                          className="font-semibold text-forest-800 underline hover:text-forest-950"
+                        >
+                          Aviso Legal y la Política de Privacidad (RGPD)
+                        </button>
+                        , y doy mi consentimiento explícito para que el Centro Cultural Casino
+                        España trate mis datos personales (nombre, DNI, teléfono, correo y
+                        dirección) con la finalidad de gestionar mi solicitud de alta como socio.
+                      </span>
+                    </label>
+                  </div>
                   <div className="sm:col-span-2 flex justify-end pt-2">
                     <button
                       type="submit"
-                      disabled={sendingSolicitud}
+                      disabled={sendingSolicitud || !aceptaRgpd}
                       className="btn-primary rounded-full px-6 py-3"
                     >
                       <UserPlus className="h-4 w-4" />
@@ -1009,50 +1159,134 @@ export function PublicHomePage() {
 
       {/* Pie de página */}
       <footer id="contacto" className="bg-forest-950 text-earth-100">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-3 lg:px-8">
-          <div className="flex items-start gap-3">
-            <div className="h-12 w-12 shrink-0 rounded-xl bg-earth-50 p-1">
-              <img
-                src="/images/logo-casino.png"
-                alt="Centro Cultural Casino España"
-                className="h-full w-full object-contain"
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:px-8">
+          <div className="space-y-4 lg:col-span-4">
+            <div className="flex items-start gap-3">
+              <div className="h-12 w-12 shrink-0 rounded-xl bg-earth-50 p-1">
+                <img
+                  src="/images/logo-casino.png"
+                  alt="Centro Cultural Casino España"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <div>
+                <p className="font-display text-2xl font-semibold text-earth-50">
+                  Centro Cultural Casino España
+                </p>
+                <p className="mt-1 text-sm text-forest-300">
+                  Sociedad cultural y recreativa al servicio de sus socios y de la vida cívica.
+                </p>
+              </div>
+            </div>
+            <div className="space-y-2 pt-2 text-sm text-forest-200">
+              <p className="font-semibold uppercase tracking-wider text-earth-300">
+                Horarios, Sede y Contacto
+              </p>
+              <p className="flex items-center gap-2">
+                <Clock className="h-4 w-4 shrink-0 text-earth-300" />
+                Lunes a Domingo · {horarioGeneral}
+              </p>
+              <p className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 shrink-0 text-earth-300" />
+                Paseo de la Ribera s/n — Ayamonte, Huelva
+              </p>
+              <div className="flex flex-wrap gap-2 pt-2">
+                <a
+                  href={MAPS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-earth-300/40 bg-forest-900 px-3.5 py-1.5 text-xs font-semibold text-earth-100 transition hover:bg-forest-800"
+                >
+                  <ExternalLink className="h-3.5 w-3.5 text-earth-300" />
+                  Cómo llegar (Google Maps)
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setRgpdModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-forest-700 px-3.5 py-1.5 text-xs font-semibold text-forest-200 transition hover:bg-forest-900"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 text-earth-300" />
+                  Aviso legal y RGPD
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5">
+            <div className="overflow-hidden rounded-2xl border border-forest-800 bg-forest-900/60 shadow-lg">
+              <iframe
+                title="Ubicación Centro Cultural Casino España, Ayamonte"
+                src={MAPS_EMBED_URL}
+                className="h-52 w-full border-0"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
               />
             </div>
-            <div>
-              <p className="font-display text-2xl font-semibold text-earth-50">
-                Centro Cultural Casino España
-              </p>
-              <p className="mt-1 text-sm text-forest-300">
-                Sociedad cultural y recreativa al servicio de sus socios y de la vida cívica.
-              </p>
-            </div>
-          </div>
-          <div className="space-y-2 text-sm text-forest-200">
-            <p className="font-semibold uppercase tracking-wider text-earth-300">
-              Horarios y Sede
-            </p>
-            <p className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-earth-300" />
-              Lunes a Domingo · 09:30 – 22:30
-            </p>
-            <p className="flex items-center gap-2">
-              <MapPin className="h-4 w-4 text-earth-300" />
-              Sede Social — Salón Principal
+            <p className="mt-2 text-[11px] text-forest-300">
+              Si tu navegador bloquea el mapa integrado, pulsa «Cómo llegar (Google Maps)».
             </p>
           </div>
-          <div className="flex flex-col items-start justify-between gap-4 md:items-end">
+
+          <div className="flex flex-col items-start justify-between gap-4 lg:col-span-3 lg:items-end">
             <Link
               to={isAuthenticated ? '/panel' : '/login'}
               className="rounded-full border border-forest-700 px-4 py-2 text-xs font-semibold text-earth-100 transition hover:bg-forest-900"
             >
               {isAuthenticated ? 'Acceder al Panel Interno' : 'Acceso Socios y Junta'}
             </Link>
-            <p className="text-xs text-forest-400">
-              © {new Date().getFullYear()} CasinoEspaña. Todos los derechos reservados.
-            </p>
+            <div className="text-left text-xs text-forest-400 lg:text-right">
+              <p>Atención presencial en Secretaría durante el horario de apertura.</p>
+              <p className="mt-2">
+                © {new Date().getFullYear()} CasinoEspaña. Todos los derechos reservados.
+              </p>
+            </div>
           </div>
         </div>
       </footer>
+
+      {/* Modal Aviso Legal y Política de Privacidad (RGPD) */}
+      <Modal
+        open={rgpdModalOpen}
+        onClose={() => setRgpdModalOpen(false)}
+        title="Aviso Legal y Política de Privacidad (RGPD)"
+      >
+        <div className="space-y-3 text-sm leading-relaxed text-earth-900">
+          <p>
+            <strong>Responsable del tratamiento:</strong> Centro Cultural Casino España (Paseo de
+            la Ribera s/n, Ayamonte, Huelva, España).
+          </p>
+          <p>
+            <strong>Finalidad:</strong> Los datos personales facilitados en el formulario de
+            solicitud de alta (nombre, apellidos, DNI/NIE, correo electrónico, teléfono, dirección
+            y observaciones) o en inscripciones a actividades se tratan exclusivamente para
+            gestionar la admisión y relación con los socios, comunicaciones sociales y cobro de
+            cuotas.
+          </p>
+          <p>
+            <strong>Base jurídica:</strong> Consentimiento explícito del interesado (art. 6.1.a
+            RGPD) y ejecución de la relación asociativa (art. 6.1.b RGPD).
+          </p>
+          <p>
+            <strong>Conservación y cesiones:</strong> Los datos se conservarán mientras se mantenga
+            la condición de socio o la tramitación de la solicitud, y durante los plazos legalmente
+            exigibles. No se cederán a terceros salvo obligación legal.
+          </p>
+          <p>
+            <strong>Derechos:</strong> Puedes ejercer tus derechos de acceso, rectificación,
+            supresión, oposición, limitación y portabilidad acudiendo a Secretaría en Paseo de la
+            Ribera s/n (Ayamonte) durante el horario de apertura ({horarioGeneral}).
+          </p>
+          <div className="flex justify-end pt-2">
+            <button
+              type="button"
+              onClick={() => setRgpdModalOpen(false)}
+              className="btn-primary"
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Modal de inscripción pública */}
       <Modal
