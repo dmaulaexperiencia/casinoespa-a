@@ -55,6 +55,24 @@ export function DashboardPage() {
       // Límite para mantener lecturas dentro del plan gratuito.
       unsubs.push(subscribeCollection<Socio>('socios', setSocios, undefined, [orderBy('apellidos'), limit(200)]));
       unsubs.push(subscribeCollection<CuotaSocio>('cuotas', setCuotas, undefined, [orderBy('periodo', 'desc'), limit(400)]));
+    } else if (role === 'socio' && uid) {
+      unsubs.push(
+        subscribeCollection<Socio>('socios', setSocios, undefined, [
+          where('uid', '==', uid),
+          limit(1),
+        ])
+      );
+      if (profile?.socioId) {
+        unsubs.push(
+          subscribeCollection<CuotaSocio>(
+            'cuotas',
+            (items) =>
+              setCuotas([...items].sort((a, b) => (b.periodo || '').localeCompare(a.periodo || ''))),
+            undefined,
+            [where('socioId', '==', profile.socioId), limit(24)]
+          )
+        );
+      }
     }
     if (canRead('solicitudes')) {
       const constraints =
@@ -90,7 +108,7 @@ export function DashboardPage() {
     }
 
     return () => unsubs.forEach((u) => u());
-  }, [canRead, profile?.role, profile?.uid]);
+  }, [canRead, profile?.role, profile?.uid, profile?.socioId]);
 
   const sociosActivos = socios.filter((s) => s.estado === 'activo').length;
   const solicitudesPendientes = solicitudes.filter((s) => s.estado === 'pendiente').length;
@@ -103,7 +121,10 @@ export function DashboardPage() {
     .sort((a, b) => String(a.fechaInicio || '').localeCompare(String(b.fechaInicio || '')));
 
   const miFichaSocio = socios.find(
-    (s) => s.email && profile?.email && s.email.toLowerCase() === profile.email.toLowerCase()
+    (s) =>
+      (profile?.uid && s.uid === profile.uid) ||
+      (profile?.socioId && s.id === profile.socioId) ||
+      (s.email && profile?.email && s.email.toLowerCase() === profile.email.toLowerCase())
   );
   const misCuotas = miFichaSocio ? cuotas.filter((c) => c.socioId === miFichaSocio.id) : [];
   const misPendientes = misCuotas.filter((c) => c.estado === 'pendiente');
@@ -208,8 +229,20 @@ export function DashboardPage() {
               <p className="font-mono text-lg font-bold tracking-wider text-earth-300">
                 {carnetCodigo}
               </p>
-              <span className="mt-1 inline-block rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-200">
-                {misPendientes.length > 0 ? 'Cuota pendiente' : 'Al corriente'}
+              <span
+                className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                  !miFichaSocio
+                    ? 'bg-earth-300/20 text-earth-100'
+                    : misPendientes.length > 0
+                      ? 'bg-red-500/25 text-red-100'
+                      : 'bg-emerald-500/20 text-emerald-200'
+                }`}
+              >
+                {!miFichaSocio
+                  ? 'Activo'
+                  : misPendientes.length > 0
+                    ? 'Cuota pendiente'
+                    : 'Al corriente'}
               </span>
             </div>
           </div>
@@ -246,6 +279,26 @@ export function DashboardPage() {
                     Último recibo pagado: <strong>{ultimaPagada.periodo}</strong> (
                     {formatCurrency(ultimaPagada.importe)}).
                   </p>
+                )}
+                {misCuotas.length > 0 && (
+                  <ul className="mt-2 divide-y divide-earth-200/70 rounded-xl border border-earth-200 bg-white/80">
+                    {misCuotas.slice(0, 4).map((c) => (
+                      <li key={c.id} className="flex items-center justify-between px-3 py-2 text-xs">
+                        <span className="font-medium text-forest-950">
+                          {c.periodo} · {formatCurrency(c.importe)}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-semibold ${
+                            c.estado === 'pagada'
+                              ? 'bg-emerald-50 text-emerald-800'
+                              : 'bg-red-50 text-red-800'
+                          }`}
+                        >
+                          {c.estado === 'pagada' ? 'Pagada' : 'Pendiente'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
             ) : (
@@ -331,14 +384,47 @@ export function DashboardPage() {
           ) : (
             <ul className="divide-y divide-earth-200">
               {actividades.slice(0, 5).map((act) => (
-                <li key={act.id} className="flex items-center justify-between py-3">
+                <li key={act.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                   <div>
                     <p className="font-medium text-forest-950">{act.titulo}</p>
                     <p className="text-xs text-earth-700">
                       {formatDateTime(act.fechaInicio)} · Aforo {act.aforoMaximo}
                     </p>
                   </div>
-                  <StatusBadge status={act.estado} />
+                  <div className="flex items-center gap-1.5">
+                    <a
+                      href={buildGoogleCalendarUrl({
+                        title: act.titulo,
+                        description: act.descripcion,
+                        location: act.ubicacion,
+                        startIso: act.fechaInicio,
+                        endIso: act.fechaFin,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg p-1.5 text-forest-700 hover:bg-forest-100"
+                      title="Añadir a Google Calendar"
+                    >
+                      <CalendarPlus className="h-4 w-4" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadIcsEvent({
+                          title: act.titulo,
+                          description: act.descripcion,
+                          location: act.ubicacion,
+                          startIso: act.fechaInicio,
+                          endIso: act.fechaFin,
+                        })
+                      }
+                      className="rounded-lg p-1.5 text-earth-700 hover:bg-earth-100"
+                      title="Descargar archivo .ics para móvil/Outlook"
+                    >
+                      <Download className="h-4 w-4" />
+                    </button>
+                    <StatusBadge status={act.estado} />
+                  </div>
                 </li>
               ))}
             </ul>

@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react';
-import { ClipboardCheck, Trash2, XCircle } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CalendarPlus, ClipboardCheck, Download, Trash2, XCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { buildGoogleCalendarUrl, downloadIcsEvent } from '../lib/calendarExport';
 import { canManageInscripciones, isStaffRole } from '../lib/permissions';
 import {
+  limit,
   orderBy,
   removeDocument,
   subscribeCollection,
   updateDocument,
   where,
 } from '../services/firestoreService';
-import type { Inscripcion } from '../types/domain';
+import type { Actividad, Inscripcion } from '../types/domain';
 import { EmptyState, formatCurrency, formatDate, PageHeader, StatusBadge } from '../components/ui';
 
 export function InscripcionesPage() {
@@ -18,6 +20,7 @@ export function InscripcionesPage() {
   const canViewAll = isStaffRole(profile?.role);
   const isSocio = profile?.role === 'socio';
   const [inscripciones, setInscripciones] = useState<Inscripcion[]>([]);
+  const [actividades, setActividades] = useState<Actividad[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -25,8 +28,22 @@ export function InscripcionesPage() {
     const constraints = canViewAll
       ? [orderBy('fechaInscripcion', 'desc')]
       : [where('socioUid', '==', profile.uid)];
-    return subscribeCollection<Inscripcion>('inscripciones', setInscripciones, undefined, constraints);
-  }, [profile, canViewAll]);
+    const actConstraints = isSocio
+      ? [where('estado', '==', 'publicada'), orderBy('fechaInicio', 'desc'), limit(100)]
+      : [orderBy('fechaInicio', 'desc'), limit(200)];
+    const u1 = subscribeCollection<Inscripcion>('inscripciones', setInscripciones, undefined, constraints);
+    const u2 = subscribeCollection<Actividad>('actividades', setActividades, undefined, actConstraints);
+    return () => {
+      u1();
+      u2();
+    };
+  }, [profile, canViewAll, isSocio]);
+
+  const actividadMap = useMemo(() => {
+    const map = new Map<string, Actividad>();
+    actividades.forEach((a) => map.set(a.id, a));
+    return map;
+  }, [actividades]);
 
   const handleCancel = async (ins: Inscripcion) => {
     if (!auditActor) return;
@@ -156,6 +173,42 @@ export function InscripcionesPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1">
+                        {actividadMap.get(ins.actividadId) && ins.estado !== 'cancelada' && (
+                          <>
+                            <a
+                              href={buildGoogleCalendarUrl({
+                                title: ins.actividadTitulo,
+                                description: actividadMap.get(ins.actividadId)?.descripcion,
+                                location: actividadMap.get(ins.actividadId)?.ubicacion,
+                                startIso: actividadMap.get(ins.actividadId)!.fechaInicio,
+                                endIso: actividadMap.get(ins.actividadId)?.fechaFin,
+                              })}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rounded-lg p-1.5 text-forest-700 hover:bg-forest-100"
+                              title="Añadir a Google Calendar"
+                            >
+                              <CalendarPlus className="h-4 w-4" />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const act = actividadMap.get(ins.actividadId)!;
+                                downloadIcsEvent({
+                                  title: ins.actividadTitulo,
+                                  description: act.descripcion,
+                                  location: act.ubicacion,
+                                  startIso: act.fechaInicio,
+                                  endIso: act.fechaFin,
+                                });
+                              }}
+                              className="rounded-lg p-1.5 text-earth-700 hover:bg-earth-100"
+                              title="Descargar archivo .ics para móvil/Outlook"
+                            >
+                              <Download className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
                         {(isStaff || (isSocio && ins.socioUid === profile?.uid)) &&
                           ins.estado !== 'cancelada' && (
                             <button
