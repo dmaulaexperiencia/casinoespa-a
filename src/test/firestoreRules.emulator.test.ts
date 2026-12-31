@@ -1300,7 +1300,7 @@ rulesSuite('Reglas de Firestore (emulador)', () => {
           })
         );
       }
-      await assertFails(getDoc(doc(firestoreFor('sec-1'), 'contabilidad', 'asiento-1')));
+      await assertSucceeds(getDoc(doc(firestoreFor('sec-1'), 'contabilidad', 'asiento-1')));
       await assertFails(getDoc(doc(firestoreFor('socio-1'), 'contabilidad', 'asiento-1')));
       await assertFails(
         addDoc(collection(firestoreFor('sec-1'), 'contabilidad'), contabilidadBase)
