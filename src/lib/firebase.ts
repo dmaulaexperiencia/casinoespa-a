@@ -18,6 +18,7 @@ const firebaseConfig = {
 const databaseId =
   import.meta.env.VITE_FIREBASE_DATABASE_ID || 'ai-studio-c1892a4b-a9d1-4970-83b3-ccceb7749258';
 const appCheckSiteKey = import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY;
+const appCheckDebugToken = import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN;
 
 export const isFirebaseConfigured = Boolean(
   firebaseConfig.apiKey &&
@@ -33,12 +34,27 @@ let storage: FirebaseStorage | null = null;
 
 if (isFirebaseConfigured) {
   app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
-  if (appCheckSiteKey) {
-    initializeAppCheck(app, {
-      provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
-      isTokenAutoRefreshEnabled: true,
-    });
+
+  // App Check (plan gratuito): protege Auth/Firestore/Storage frente a abuso.
+  // En local se puede usar token de depuración (no usar en producción).
+  if (typeof window !== 'undefined') {
+    if (import.meta.env.DEV && appCheckDebugToken) {
+      (self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN?: string | boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN =
+        appCheckDebugToken === 'true' ? true : appCheckDebugToken;
+    }
+    if (appCheckSiteKey) {
+      try {
+        initializeAppCheck(app, {
+          provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
+          isTokenAutoRefreshEnabled: true,
+        });
+      } catch (err) {
+        // No bloquear la app si App Check falla (p. ej. clave no válida en local).
+        console.warn('[AppCheck] No se pudo inicializar:', err);
+      }
+    }
   }
+
   auth = getAuth(app);
   db = getFirestore(app, databaseId);
   storage = getStorage(app);

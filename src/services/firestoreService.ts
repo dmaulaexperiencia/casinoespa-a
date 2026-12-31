@@ -8,6 +8,7 @@ import {
   query,
   setDoc,
   updateDoc,
+  limit,
   where,
   type QueryConstraint,
 } from 'firebase/firestore';
@@ -138,4 +139,4 @@ export async function uploadStorageFile(
   return { url, path };
 }
 
-export { orderBy, where };
+export { limit, orderBy, where };

@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { isStaffRole } from '../lib/permissions';
 import {
   createDocument,
+  limit,
   orderBy,
   removeDocument,
   subscribeCollection,
@@ -93,11 +94,11 @@ export function ActividadesPage() {
     const uid = profile?.uid;
     if (!uid) return;
     const activityConstraints = canViewAllInscripciones
-      ? [orderBy('fechaInicio', 'desc')]
-      : [where('estado', '==', 'publicada'), orderBy('fechaInicio', 'desc')];
+      ? [orderBy('fechaInicio', 'desc'), limit(200)]
+      : [where('estado', '==', 'publicada'), orderBy('fechaInicio', 'desc'), limit(120)];
     const inscriptionConstraints = canViewAllInscripciones
-      ? []
-      : [where('socioUid', '==', uid)];
+      ? [limit(500)]
+      : [where('socioUid', '==', uid), limit(200)];
 
     const u1 = subscribeCollection<Actividad>(
       'actividades',

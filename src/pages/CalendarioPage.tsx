@@ -3,6 +3,7 @@ import { Calendar as CalendarIcon, Edit3, MapPin, Plus, Trash2 } from 'lucide-re
 import { useAuth } from '../context/AuthContext';
 import {
   createDocument,
+  limit,
   orderBy,
   removeDocument,
   subscribeCollection,
@@ -50,8 +51,8 @@ export function CalendarioPage() {
 
   useEffect(() => {
     const constraints = canSeeJunta
-      ? [orderBy('fechaInicio', 'asc')]
-      : [where('visibilidad', '==', 'socios'), orderBy('fechaInicio', 'asc')];
+      ? [orderBy('fechaInicio', 'asc'), limit(200)]
+      : [where('visibilidad', '==', 'socios'), orderBy('fechaInicio', 'asc'), limit(120)];
     return subscribeCollection<EventoCalendario>('calendario', setEventos, undefined, constraints);
   }, [canSeeJunta]);
 
