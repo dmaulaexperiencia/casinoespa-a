@@ -93,4 +93,34 @@ export const DEFAULT_WEB_CONTENIDO: Omit<WebContenido, 'id'> = {
       activa: true,
     },
   ],
+  faqs: [
+    {
+      id: 'faq-1',
+      pregunta: '¿Cómo funciona la cuota de socio?',
+      respuesta:
+        'La cuota general es de 10 €/mes. Además, la entidad puede aplicar tarifas o promociones específicas (como oferta de bienvenida o tarifa de grupo/familiar) según acuerdo de la Junta Directiva. Desde el Área de Socios podrás consultar el estado de tus cuotas en todo momento.',
+      activa: true,
+    },
+    {
+      id: 'faq-2',
+      pregunta: '¿Qué ventajas tiene hacerse socio?',
+      respuesta:
+        'Como socio disfrutas de acceso diario a los salones nobles (billar, ajedrez, dominó y tertulia), uso de la biblioteca, participación en campeonatos y actividades reservadas a socios, precios preferentes en eventos y acceso al Área Privada de Socios.',
+      activa: true,
+    },
+    {
+      id: 'faq-3',
+      pregunta: '¿Cómo puedo reservar un salón o proponer una actividad?',
+      respuesta:
+        'La disponibilidad y reserva de salones para reuniones, celebraciones o actividades culturales se gestiona a través de Secretaría o la Junta Directiva en horario de apertura, indicando la fecha prevista y el tipo de evento.',
+      activa: true,
+    },
+    {
+      id: 'faq-4',
+      pregunta: '¿Cómo es el proceso de alta?',
+      respuesta:
+        'Solo tienes que completar el formulario de solicitud en esta página. Secretaría revisará tus datos, se pondrá en contacto contigo para confirmar el alta y, una vez aprobada, podrás acceder al Área de Socios.',
+      activa: true,
+    },
+  ],
 };

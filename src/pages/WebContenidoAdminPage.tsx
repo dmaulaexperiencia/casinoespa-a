@@ -9,6 +9,7 @@ import { DEFAULT_WEB_CONTENIDO } from '../data/defaultWebContent';
 import type {
   ActividadDiaria,
   CapituloHistoria,
+  FaqItem,
   PilarIcono,
   PilarWeb,
   WebContenido,
@@ -88,6 +89,10 @@ export function WebContenidoAdminPage() {
             Array.isArray(data.actividadesDiarias)
               ? data.actividadesDiarias
               : DEFAULT_WEB_CONTENIDO.actividadesDiarias,
+          faqs:
+            Array.isArray(data.faqs)
+              ? data.faqs
+              : DEFAULT_WEB_CONTENIDO.faqs,
         });
       }
     });
@@ -195,6 +200,36 @@ export function WebContenidoAdminPage() {
     }));
   };
 
+  const updateFaq = (index: number, patch: Partial<FaqItem>) => {
+    setForm((prev) => {
+      const list = [...(prev.faqs || DEFAULT_WEB_CONTENIDO.faqs || [])];
+      list[index] = { ...list[index], ...patch };
+      return { ...prev, faqs: list };
+    });
+  };
+
+  const addFaq = () => {
+    setForm((prev) => ({
+      ...prev,
+      faqs: [
+        ...(prev.faqs || DEFAULT_WEB_CONTENIDO.faqs || []),
+        {
+          id: `faq-${Date.now()}`,
+          pregunta: '',
+          respuesta: '',
+          activa: true,
+        },
+      ],
+    }));
+  };
+
+  const removeFaq = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      faqs: (prev.faqs || DEFAULT_WEB_CONTENIDO.faqs || []).filter((_, i) => i !== index),
+    }));
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auditActor || !editable) return;
@@ -212,7 +247,8 @@ export function WebContenidoAdminPage() {
         {
           actor: auditActor,
           modulo: 'web_contenido',
-          detalle: 'Actualizado contenido editorial de la web pública (Nuestra Casa e Historia)',
+          detalle:
+            'Actualizado contenido editorial de la web pública (Nuestra Casa, Historia, Actividades y FAQs)',
         }
       );
       setSavedMsg('Cambios publicados correctamente en la web principal.');
@@ -234,7 +270,7 @@ export function WebContenidoAdminPage() {
     <div>
       <PageHeader
         title="Contenido de la Web Pública"
-        subtitle="Edita los apartados de «Nuestra Casa» y las pestañas del apartado de «Historia»"
+        subtitle="Edita «Nuestra Casa», «Historia», actividades diarias y Preguntas Frecuentes (FAQ)"
         actions={
           editable && (
             <button type="button" onClick={handleReset} className="btn-secondary">
@@ -621,6 +657,96 @@ export function WebContenidoAdminPage() {
               </div>
             ))}
           </div>
+        </section>
+
+        {/* Sección 4: Preguntas Frecuentes (FAQ) */}
+        <section className="card-elegant p-6">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-earth-200 pb-4">
+            <div>
+              <h2 className="font-display text-2xl font-semibold text-forest-950">
+                4. Preguntas Frecuentes (FAQ)
+              </h2>
+              <p className="text-xs text-earth-700">
+                Gestiona las preguntas y respuestas visibles en la sección de ayuda para nuevos socios
+              </p>
+            </div>
+            {editable && (
+              <button
+                type="button"
+                onClick={addFaq}
+                className="btn-secondary py-1.5 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Añadir pregunta
+              </button>
+            )}
+          </div>
+
+          {(form.faqs || []).length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-earth-300 bg-earth-50/60 p-6 text-center text-sm text-earth-700">
+              No hay preguntas frecuentes configuradas. Pulsa «Añadir pregunta» para crear la primera.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {(form.faqs || []).map((faq, idx) => (
+                <div
+                  key={faq.id}
+                  className="space-y-3 rounded-2xl border border-earth-200 bg-earth-50/70 p-4"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs font-bold uppercase tracking-wider text-forest-800">
+                        Pregunta #{idx + 1}
+                      </span>
+                      <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-forest-900">
+                        <input
+                          type="checkbox"
+                          disabled={!editable}
+                          checked={faq.activa}
+                          onChange={(e) => updateFaq(idx, { activa: e.target.checked })}
+                          className="h-4 w-4 rounded border-earth-300 text-forest-700"
+                        />
+                        Visible en la web
+                      </label>
+                    </div>
+                    {editable && (
+                      <button
+                        type="button"
+                        onClick={() => removeFaq(idx)}
+                        className="rounded-lg p-1 text-earth-700 hover:bg-red-50 hover:text-red-700"
+                        title="Eliminar pregunta"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                  <div>
+                    <label className="label-field">Pregunta</label>
+                    <input
+                      disabled={!editable}
+                      required
+                      value={faq.pregunta}
+                      onChange={(e) => updateFaq(idx, { pregunta: e.target.value })}
+                      placeholder="Ej.: ¿Cómo funciona la cuota de socio?"
+                      className="input-field"
+                    />
+                  </div>
+                  <div>
+                    <label className="label-field">Respuesta</label>
+                    <textarea
+                      disabled={!editable}
+                      required
+                      rows={3}
+                      value={faq.respuesta}
+                      onChange={(e) => updateFaq(idx, { respuesta: e.target.value })}
+                      placeholder="Escribe la respuesta clara y concisa para los socios..."
+                      className="input-field"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {editable && (

@@ -674,7 +674,8 @@ service cloud.firestore {
         && hasOnlyKeys(request.resource.data, [
           'id', 'nuestraCasaEyebrow', 'nuestraCasaTitulo', 'pilares',
           'historiaEyebrow', 'historiaTitulo', 'historiaSubtitulo',
-          'capitulosHistoria', 'horarioGeneralDiario', 'actividadesDiarias', 'updatedAt'
+          'capitulosHistoria', 'horarioGeneralDiario', 'actividadesDiarias',
+          'faqs', 'updatedAt'
         ])
         && isOptionalStringUpTo(request.resource.data, 'id', 128)
         && isStringUpTo(request.resource.data.nuestraCasaEyebrow, 120)
@@ -688,6 +689,7 @@ service cloud.firestore {
         && request.resource.data.capitulosHistoria.size() <= 24
         && isOptionalStringUpTo(request.resource.data, 'horarioGeneralDiario', 200)
         && isOptionalListUpTo(request.resource.data, 'actividadesDiarias', 24)
+        && isOptionalListUpTo(request.resource.data, 'faqs', 40)
         && isOptionalStringUpTo(request.resource.data, 'updatedAt', 40);
       allow delete: if isAdmin();
     }

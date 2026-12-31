@@ -273,6 +273,13 @@ export interface ActividadDiaria {
   activa: boolean;
 }
 
+export interface FaqItem {
+  id: string;
+  pregunta: string;
+  respuesta: string;
+  activa: boolean;
+}
+
 export interface WebContenido {
   id: string;
   nuestraCasaEyebrow: string;
@@ -284,6 +291,7 @@ export interface WebContenido {
   capitulosHistoria: CapituloHistoria[];
   horarioGeneralDiario?: string;
   actividadesDiarias?: ActividadDiaria[];
+  faqs?: FaqItem[];
   updatedAt?: string;
 }
 

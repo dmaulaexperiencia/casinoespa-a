@@ -52,29 +52,6 @@ const MAPS_URL =
 const MAPS_EMBED_URL =
   'https://maps.google.com/maps?q=Paseo+de+la+Ribera,+Ayamonte,+Huelva&t=&z=16&ie=UTF8&iwloc=&output=embed';
 
-const FAQ_ITEMS = [
-  {
-    pregunta: '¿Cómo funciona la cuota de socio?',
-    respuesta:
-      'La cuota general es de 10 €/mes. Además, la entidad puede aplicar tarifas o promociones específicas (como oferta de bienvenida o tarifa de grupo/familiar) según acuerdo de la Junta Directiva. Desde el Área de Socios podrás consultar el estado de tus cuotas en todo momento.',
-  },
-  {
-    pregunta: '¿Qué ventajas tiene hacerse socio?',
-    respuesta:
-      'Como socio disfrutas de acceso diario a los salones nobles (billar, ajedrez, dominó y tertulia), uso de la biblioteca, participación en campeonatos y actividades reservadas a socios, precios preferentes en eventos y acceso al Área Privada de Socios.',
-  },
-  {
-    pregunta: '¿Cómo puedo reservar un salón o proponer una actividad?',
-    respuesta:
-      'La disponibilidad y reserva de salones para reuniones, celebraciones o actividades culturales se gestiona a través de Secretaría o la Junta Directiva en horario de apertura, indicando la fecha prevista y el tipo de evento.',
-  },
-  {
-    pregunta: '¿Cómo es el proceso de alta?',
-    respuesta:
-      'Solo tienes que completar el formulario de solicitud en esta página. Secretaría revisará tus datos, se pondrá en contacto contigo para confirmar el alta y, una vez aprobada, podrás acceder al Área de Socios.',
-  },
-];
-
 function renderPilarIcon(icono: PilarIcono) {
   switch (icono) {
     case 'users':
@@ -305,6 +282,10 @@ export function PublicHomePage() {
                 Array.isArray(data.actividadesDiarias)
                   ? data.actividadesDiarias
                   : DEFAULT_WEB_CONTENIDO.actividadesDiarias,
+              faqs:
+                Array.isArray(data.faqs)
+                  ? data.faqs
+                  : DEFAULT_WEB_CONTENIDO.faqs,
             });
           }
         })
@@ -324,6 +305,9 @@ export function PublicHomePage() {
   );
   const activeCap = webContenido.capitulosHistoria[safeHistoriaIdx];
   const actividadesDiariasActivas = (webContenido.actividadesDiarias || []).filter((a) => a.activa);
+  const faqsActivas = (webContenido.faqs ?? DEFAULT_WEB_CONTENIDO.faqs ?? []).filter(
+    (f) => f.activa !== false
+  );
   const horarioGeneral = webContenido.horarioGeneralDiario || '09:30 – 22:30';
 
   return (
@@ -928,55 +912,57 @@ export function PublicHomePage() {
       </section>
 
       {/* Preguntas frecuentes (FAQ) para nuevos socios */}
-      <section id="faq" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="mb-10 flex flex-col justify-between gap-4 border-b border-forest-900/15 pb-6 md:flex-row md:items-end">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.22em] text-earth-700">
-              <HelpCircle className="h-3.5 w-3.5" />
-              Información Práctica
-            </span>
-            <h2 className="mt-1.5 font-display text-4xl font-semibold text-forest-950 sm:text-5xl">
-              Preguntas Frecuentes
-            </h2>
+      {faqsActivas.length > 0 && (
+        <section id="faq" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+          <div className="mb-10 flex flex-col justify-between gap-4 border-b border-forest-900/15 pb-6 md:flex-row md:items-end">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.22em] text-earth-700">
+                <HelpCircle className="h-3.5 w-3.5" />
+                Información Práctica
+              </span>
+              <h2 className="mt-1.5 font-display text-4xl font-semibold text-forest-950 sm:text-5xl">
+                Preguntas Frecuentes
+              </h2>
+            </div>
+            <p className="max-w-sm text-xs leading-relaxed text-earth-800 sm:text-sm">
+              Todo lo que necesitas saber sobre cuotas, ventajas y el uso de nuestros salones.
+            </p>
           </div>
-          <p className="max-w-sm text-xs leading-relaxed text-earth-800 sm:text-sm">
-            Todo lo que necesitas saber sobre cuotas, ventajas y el uso de nuestros salones.
-          </p>
-        </div>
 
-        <div className="space-y-3">
-          {FAQ_ITEMS.map((item, idx) => {
-            const isOpen = openFaqIdx === idx;
-            return (
-              <div
-                key={item.pregunta}
-                className="overflow-hidden rounded-2xl border border-earth-300/70 bg-white shadow-sm"
-              >
-                <button
-                  type="button"
-                  onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
-                  aria-expanded={isOpen}
-                  className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left transition hover:bg-earth-50/70"
+          <div className="space-y-3">
+            {faqsActivas.map((item, idx) => {
+              const isOpen = openFaqIdx === idx;
+              return (
+                <div
+                  key={item.id || item.pregunta}
+                  className="overflow-hidden rounded-2xl border border-earth-300/70 bg-white shadow-sm"
                 >
-                  <span className="font-display text-xl font-semibold text-forest-950 sm:text-2xl">
-                    {item.pregunta}
-                  </span>
-                  <ChevronDown
-                    className={`h-5 w-5 shrink-0 text-forest-700 transition-transform duration-200 ${
-                      isOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-                {isOpen && (
-                  <div className="border-t border-earth-200/70 px-6 py-4 text-sm leading-relaxed text-earth-800">
-                    {item.respuesta}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                    aria-expanded={isOpen}
+                    className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left transition hover:bg-earth-50/70"
+                  >
+                    <span className="font-display text-xl font-semibold text-forest-950 sm:text-2xl">
+                      {item.pregunta}
+                    </span>
+                    <ChevronDown
+                      className={`h-5 w-5 shrink-0 text-forest-700 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="border-t border-earth-200/70 px-6 py-4 text-sm leading-relaxed text-earth-800">
+                      {item.respuesta}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Invitación y Formulario para Hacerse Socio */}
       <section id="hacerse-socio" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
