@@ -24,8 +24,11 @@ export function MovimientosPage({ kind }: { kind: 'ingreso' | 'gasto' }) {
   const [modalOpen, setModalOpen] = useState(false);
 
   const [search, setSearch] = useState('');
+  const [yearFilter, setYearFilter] = useState('todos');
   const [periodoFilter, setPeriodoFilter] = useState('todos');
   const [estadoFilter, setEstadoFilter] = useState('todos');
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
 
   const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10));
   const [concepto, setConcepto] = useState('');
@@ -51,18 +54,42 @@ export function MovimientosPage({ kind }: { kind: 'ingreso' | 'gasto' }) {
     };
   }, [collectionName]);
 
-  const periodosDisponibles = useMemo(() => {
+  const yearsDisponibles = useMemo(() => {
     const set = new Set<string>();
     items.forEach((i) => {
-      if (i.fecha && i.fecha.length >= 7) set.add(i.fecha.slice(0, 7));
+      if (i.fecha && i.fecha.length >= 4) set.add(i.fecha.slice(0, 4));
     });
     return Array.from(set).sort((a, b) => b.localeCompare(a));
   }, [items]);
 
+  const periodosDisponibles = useMemo(() => {
+    const set = new Set<string>();
+    items.forEach((i) => {
+      if (
+        i.fecha &&
+        i.fecha.length >= 7 &&
+        (yearFilter === 'todos' || i.fecha.startsWith(yearFilter))
+      ) {
+        set.add(i.fecha.slice(0, 7));
+      }
+    });
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [items, yearFilter]);
+
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((item) => {
-      if (periodoFilter !== 'todos' && !String(item.fecha || '').startsWith(periodoFilter)) {
+      const f = String(item.fecha || '').slice(0, 10);
+      if (yearFilter !== 'todos' && !f.startsWith(yearFilter)) {
+        return false;
+      }
+      if (periodoFilter !== 'todos' && !f.startsWith(periodoFilter)) {
+        return false;
+      }
+      if (fechaDesde && f < fechaDesde) {
+        return false;
+      }
+      if (fechaHasta && f > fechaHasta) {
         return false;
       }
       if (estadoFilter !== 'todos' && item.estado !== estadoFilter) {
@@ -76,7 +103,20 @@ export function MovimientosPage({ kind }: { kind: 'ingreso' | 'gasto' }) {
       }
       return true;
     });
-  }, [items, search, periodoFilter, estadoFilter, isIngreso]);
+  }, [items, search, yearFilter, periodoFilter, fechaDesde, fechaHasta, estadoFilter, isIngreso]);
+
+  const hasFilters = Boolean(
+    search || yearFilter !== 'todos' || periodoFilter !== 'todos' || estadoFilter !== 'todos' || fechaDesde || fechaHasta
+  );
+
+  const clearFilters = () => {
+    setSearch('');
+    setYearFilter('todos');
+    setPeriodoFilter('todos');
+    setEstadoFilter('todos');
+    setFechaDesde('');
+    setFechaHasta('');
+  };
 
   const total = filteredItems.reduce((acc, i) => acc + (i.importe || 0), 0);
 
@@ -164,40 +204,90 @@ export function MovimientosPage({ kind }: { kind: 'ingreso' | 'gasto' }) {
         />
       </div>
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-earth-600" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={isIngreso ? 'Buscar concepto o método...' : 'Buscar concepto, proveedor...'}
-            className="input-field pl-9"
-          />
-        </div>
-        <select
-          value={periodoFilter}
-          onChange={(e) => setPeriodoFilter(e.target.value)}
-          className="input-field"
-        >
-          <option value="todos">Todos los meses</option>
-          {periodosDisponibles.map((p) => (
-            <option key={p} value={p}>
-              {p}
+      <div className="mb-5 space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-earth-600" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={isIngreso ? 'Buscar concepto o método...' : 'Buscar concepto, proveedor...'}
+              className="input-field pl-9"
+            />
+          </div>
+          <select
+            value={yearFilter}
+            onChange={(e) => {
+              setYearFilter(e.target.value);
+              setPeriodoFilter('todos');
+            }}
+            className="input-field"
+          >
+            <option value="todos">Todos los años</option>
+            {yearsDisponibles.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+          <select
+            value={periodoFilter}
+            onChange={(e) => setPeriodoFilter(e.target.value)}
+            className="input-field"
+          >
+            <option value="todos">Todos los meses</option>
+            {periodosDisponibles.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+          <select
+            value={estadoFilter}
+            onChange={(e) => setEstadoFilter(e.target.value)}
+            className="input-field"
+          >
+            <option value="todos">Todos los estados</option>
+            <option value={isIngreso ? 'cobrado' : 'pagado'}>
+              {isIngreso ? 'Cobrado' : 'Pagado'}
             </option>
-          ))}
-        </select>
-        <select
-          value={estadoFilter}
-          onChange={(e) => setEstadoFilter(e.target.value)}
-          className="input-field"
-        >
-          <option value="todos">Todos los estados</option>
-          <option value={isIngreso ? 'cobrado' : 'pagado'}>
-            {isIngreso ? 'Cobrado' : 'Pagado'}
-          </option>
-          <option value="pendiente">Pendiente</option>
-        </select>
+            <option value="pendiente">Pendiente</option>
+          </select>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-earth-700">
+              Desde
+            </label>
+            <input
+              type="date"
+              value={fechaDesde}
+              onChange={(e) => setFechaDesde(e.target.value)}
+              className="input-field w-44 py-2 text-xs"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-earth-700">
+              Hasta
+            </label>
+            <input
+              type="date"
+              value={fechaHasta}
+              onChange={(e) => setFechaHasta(e.target.value)}
+              className="input-field w-44 py-2 text-xs"
+            />
+          </div>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="btn-secondary py-2 text-xs"
+            >
+              Limpiar filtros
+            </button>
+          )}
+        </div>
       </div>
 
       {filteredItems.length === 0 ? (
