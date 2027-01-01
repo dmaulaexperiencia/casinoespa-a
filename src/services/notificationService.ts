@@ -2,24 +2,16 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { SolicitudAlta } from '../types/domain';
 
-export interface WhatsAppDestinatario {
-  nombre: string;
-  telefono: string; // Con prefijo internacional sin +, ej: 34600112233
-  apikey: string;
-}
-
-export interface NotificacionesConfig {
-  destinatarios: string[];
+export interface NotificacionesPublicConfig {
   activo: boolean;
   emailjsServiceId?: string;
   emailjsTemplateId?: string;
   emailjsPublicKey?: string;
-  whatsappActivo?: boolean;
-  whatsappDestinatarios?: WhatsAppDestinatario[];
-  telegramActivo?: boolean;
-  telegramBotToken?: string;
-  telegramChatIds?: string[];
   updatedAt?: string;
+}
+
+export interface NotificacionesConfig extends NotificacionesPublicConfig {
+  destinatarios: string[];
 }
 
 export const DEFAULT_NOTIFICACIONES_CONFIG: NotificacionesConfig = {
@@ -28,99 +20,89 @@ export const DEFAULT_NOTIFICACIONES_CONFIG: NotificacionesConfig = {
   emailjsServiceId: '',
   emailjsTemplateId: '',
   emailjsPublicKey: '',
-  whatsappActivo: false,
-  whatsappDestinatarios: [],
-  telegramActivo: false,
-  telegramBotToken: '',
-  telegramChatIds: [],
 };
+
+export async function loadNotificacionesDestinatarios(): Promise<string[]> {
+  if (!db) return [];
+  try {
+    const snap = await getDoc(doc(db, 'configuracion', 'notificaciones_destinatarios'));
+    if (!snap.exists()) return [];
+    const data = snap.data() as { destinatarios?: unknown };
+    return Array.isArray(data.destinatarios)
+      ? data.destinatarios.filter((d): d is string => typeof d === 'string')
+      : [];
+  } catch {
+    // La lista de destinatarios es privada (solo personal activo); el resto usa EmailJS sin ella.
+    return [];
+  }
+}
 
 export async function loadNotificacionesConfig(): Promise<NotificacionesConfig> {
   if (!db) return DEFAULT_NOTIFICACIONES_CONFIG;
   const snap = await getDoc(doc(db, 'configuracion', 'notificaciones'));
-  if (!snap.exists()) return DEFAULT_NOTIFICACIONES_CONFIG;
-  const data = snap.data() as Partial<NotificacionesConfig>;
+  const data = snap.exists() ? (snap.data() as Partial<NotificacionesPublicConfig>) : {};
+  const destinatarios = await loadNotificacionesDestinatarios();
   return {
-    destinatarios: Array.isArray(data.destinatarios) ? data.destinatarios : [],
+    destinatarios,
     activo: Boolean(data.activo),
-    emailjsServiceId: data.emailjsServiceId || '',
-    emailjsTemplateId: data.emailjsTemplateId || '',
-    emailjsPublicKey: data.emailjsPublicKey || '',
-    whatsappActivo: Boolean(data.whatsappActivo),
-    whatsappDestinatarios: Array.isArray(data.whatsappDestinatarios)
-      ? data.whatsappDestinatarios
-      : [],
-    telegramActivo: Boolean(data.telegramActivo),
-    telegramBotToken: data.telegramBotToken || '',
-    telegramChatIds: Array.isArray(data.telegramChatIds) ? data.telegramChatIds : [],
+    emailjsServiceId: typeof data.emailjsServiceId === 'string' ? data.emailjsServiceId : '',
+    emailjsTemplateId: typeof data.emailjsTemplateId === 'string' ? data.emailjsTemplateId : '',
+    emailjsPublicKey: typeof data.emailjsPublicKey === 'string' ? data.emailjsPublicKey : '',
+    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
   };
 }
 
 export async function saveNotificacionesConfig(config: NotificacionesConfig): Promise<void> {
   if (!db) throw new Error('Firebase Firestore no configurado.');
+  const ahora = new Date().toISOString();
+  const destinatarios = Array.from(
+    new Set(
+      config.destinatarios
+        .map((d) => d.trim())
+        .filter((d) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d))
+    )
+  ).slice(0, 20);
+
   await setDoc(doc(db, 'configuracion', 'notificaciones'), {
-    ...config,
-    updatedAt: new Date().toISOString(),
+    activo: Boolean(config.activo),
+    emailjsServiceId: config.emailjsServiceId || '',
+    emailjsTemplateId: config.emailjsTemplateId || '',
+    emailjsPublicKey: config.emailjsPublicKey || '',
+    updatedAt: ahora,
+  });
+  await setDoc(doc(db, 'configuracion', 'notificaciones_destinatarios'), {
+    destinatarios,
+    updatedAt: ahora,
   });
 }
 
-function normalizePhone(phone: string): string {
-  return phone.replace(/[^\d]/g, '');
-}
-
-export async function sendTelegramAlert(
-  mensaje: string,
-  overrideConfig?: NotificacionesConfig
+async function sendEmailJs(
+  cfg: NotificacionesConfig,
+  templateParams: Record<string, string>
 ): Promise<boolean> {
-  try {
-    const cfg = overrideConfig ?? (await loadNotificacionesConfig());
-    const token = cfg.telegramBotToken?.trim();
-    const chats = (cfg.telegramChatIds || []).map((c) => c.trim()).filter(Boolean);
-    if (!cfg.telegramActivo || !token || chats.length === 0) return false;
-
-    const results = await Promise.allSettled(
-      chats.map((chatId) =>
-        fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: mensaje,
-          }),
-        })
-      )
-    );
-    return results.some((r) => r.status === 'fulfilled' && r.value.ok);
-  } catch {
+  if (
+    !cfg.activo ||
+    !cfg.emailjsServiceId ||
+    !cfg.emailjsTemplateId ||
+    !cfg.emailjsPublicKey
+  ) {
     return false;
   }
-}
-
-export async function sendWhatsAppAlert(
-  mensaje: string,
-  overrideConfig?: NotificacionesConfig
-): Promise<boolean> {
-  try {
-    const cfg = overrideConfig ?? (await loadNotificacionesConfig());
-    const lista = cfg.whatsappDestinatarios || [];
-    if (!cfg.whatsappActivo || lista.length === 0) return false;
-
-    const validos = lista.filter((d) => normalizePhone(d.telefono) && d.apikey.trim());
-    if (validos.length === 0) return false;
-
-    await Promise.allSettled(
-      validos.map((d) => {
-        const phone = normalizePhone(d.telefono);
-        const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(
-          phone
-        )}&text=${encodeURIComponent(mensaje)}&apikey=${encodeURIComponent(d.apikey.trim())}`;
-        return fetch(url, { mode: 'no-cors' });
-      })
-    );
-    return true;
-  } catch {
-    return false;
+  const params: Record<string, string> = { ...templateParams };
+  if (cfg.destinatarios.length > 0) {
+    params.to_email = Array.from(new Set(cfg.destinatarios)).join(', ');
   }
+  const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      service_id: cfg.emailjsServiceId,
+      template_id: cfg.emailjsTemplateId,
+      user_id: cfg.emailjsPublicKey,
+      template_params: params,
+    }),
+  });
+  return res.ok;
 }
 
 export async function sendSolicitudEmailNotification(
@@ -128,50 +110,15 @@ export async function sendSolicitudEmailNotification(
 ): Promise<boolean> {
   try {
     const cfg = await loadNotificacionesConfig();
-
-    const waMsg = [
-      `📋 *Nueva solicitud de alta — CasinoEspaña*`,
-      `Nombre: ${solicitud.nombre} ${solicitud.apellidos}`,
-      `DNI: ${solicitud.dni}`,
-      `Tel: ${solicitud.telefono}`,
-      `Email: ${solicitud.email}`,
-      `Revísala en: https://casinoespana.web.app/solicitudes`,
-    ].join('\n');
-    await Promise.allSettled([
-      sendWhatsAppAlert(waMsg, cfg),
-      sendTelegramAlert(waMsg, cfg),
-    ]);
-
-    if (
-      !cfg.activo ||
-      cfg.destinatarios.length === 0 ||
-      !cfg.emailjsServiceId ||
-      !cfg.emailjsTemplateId ||
-      !cfg.emailjsPublicKey
-    ) {
-      return false;
-    }
-
-    const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        service_id: cfg.emailjsServiceId,
-        template_id: cfg.emailjsTemplateId,
-        user_id: cfg.emailjsPublicKey,
-        template_params: {
-          to_email: cfg.destinatarios.join(', '),
-          nombre: `${solicitud.nombre} ${solicitud.apellidos}`,
-          dni: solicitud.dni,
-          email: solicitud.email,
-          telefono: solicitud.telefono,
-          direccion: solicitud.direccion,
-          motivo: solicitud.motivo || 'Sin observaciones',
-          fecha: new Date(solicitud.fechaSolicitud).toLocaleString('es-ES'),
-        },
-      }),
+    return await sendEmailJs(cfg, {
+      nombre: `${solicitud.nombre} ${solicitud.apellidos}`,
+      dni: solicitud.dni,
+      email: solicitud.email,
+      telefono: solicitud.telefono,
+      direccion: solicitud.direccion,
+      motivo: solicitud.motivo || 'Sin observaciones',
+      fecha: new Date(solicitud.fechaSolicitud).toLocaleString('es-ES'),
     });
-    return res.ok;
   } catch {
     return false;
   }
@@ -184,49 +131,15 @@ export async function sendNuevoRegistroEmailNotification(registro: {
 }): Promise<boolean> {
   try {
     const cfg = await loadNotificacionesConfig();
-
-    const waMsg = [
-      `🔔 *Nuevo registro pendiente de activar — CasinoEspaña*`,
-      `Usuario: ${registro.displayName}`,
-      `Email: ${registro.email}`,
-      `Acceso: ${registro.metodo === 'google' ? 'Google' : 'Correo y contraseña'}`,
-      `Actívalo en: https://casinoespana.web.app/usuarios`,
-    ].join('\n');
-    await Promise.allSettled([
-      sendWhatsAppAlert(waMsg, cfg),
-      sendTelegramAlert(waMsg, cfg),
-    ]);
-
-    if (
-      !cfg.activo ||
-      cfg.destinatarios.length === 0 ||
-      !cfg.emailjsServiceId ||
-      !cfg.emailjsTemplateId ||
-      !cfg.emailjsPublicKey
-    ) {
-      return false;
-    }
-
-    const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        service_id: cfg.emailjsServiceId,
-        template_id: cfg.emailjsTemplateId,
-        user_id: cfg.emailjsPublicKey,
-        template_params: {
-          to_email: cfg.destinatarios.join(', '),
-          nombre: registro.displayName,
-          dni: 'Pendiente de activación',
-          email: registro.email,
-          telefono: `Registro vía ${registro.metodo === 'google' ? 'Google' : 'Correo y contraseña'}`,
-          direccion: 'Área de Socios (/login)',
-          motivo: `Nuevo usuario registrado pendiente de activación y asignación de rol en Usuarios y Roles.`,
-          fecha: new Date().toLocaleString('es-ES'),
-        },
-      }),
+    return await sendEmailJs(cfg, {
+      nombre: registro.displayName,
+      dni: 'Pendiente de activación',
+      email: registro.email,
+      telefono: `Registro vía ${registro.metodo === 'google' ? 'Google' : 'Correo y contraseña'}`,
+      direccion: 'Área de Socios (/login)',
+      motivo: `Nuevo usuario registrado pendiente de activación y asignación de rol en Usuarios y Roles.`,
+      fecha: new Date().toLocaleString('es-ES'),
     });
-    return res.ok;
   } catch {
     return false;
   }
@@ -249,19 +162,4 @@ export function buildMailtoSolicitud(destinatarios: string[], sol: SolicitudAlta
     ].join('\n')
   );
   return `mailto:${to}?subject=${subject}&body=${body}`;
-}
-
-export function buildWhatsappSolicitudUrl(telefonoDestino: string, sol: SolicitudAlta): string {
-  const phone = normalizePhone(telefonoDestino);
-  const text = encodeURIComponent(
-    [
-      `Nueva solicitud de alta en CasinoEspaña:`,
-      `Nombre: ${sol.nombre} ${sol.apellidos}`,
-      `DNI: ${sol.dni}`,
-      `Tel: ${sol.telefono}`,
-      `Email: ${sol.email}`,
-      `Revisar en: https://casinoespana.web.app/solicitudes`,
-    ].join('\n')
-  );
-  return phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
 }

@@ -12,10 +12,26 @@ describe('Auditoría estática de reglas Firebase (Firestore y Storage)', () => 
   });
 
   it('firestore.rules impide auto-asignación de roles privilegiados en users/{uid}', () => {
-    expect(firestoreRules).toContain("request.resource.data.role == 'socio'");
-    expect(firestoreRules).toContain('request.resource.data.activo == false');
+    expect(firestoreRules).toContain("request.resource.data.get('role', '') == 'socio'");
+    expect(firestoreRules).toContain("request.resource.data.get('activo', null) == false");
     expect(firestoreRules).toContain('request.resource.data.diff(resource.data).affectedKeys().hasOnly([');
     expect(firestoreRules).toContain("'displayName', 'telefono', 'updatedAt'");
+  });
+
+  it('firestore.rules exige un número de socio único, inmutable y distinto del ID', () => {
+    expect(firestoreRules).toContain('function isValidNumeroSocio(numero)');
+    expect(firestoreRules).toContain('match /numeros_socio/{numeroSocio}');
+    expect(firestoreRules).toContain('match /contadores/socios');
+    expect(firestoreRules).toContain('request.resource.data.numeroSocio != socioId');
+    expect(firestoreRules).toContain(
+      'request.resource.data.numeroSocio == resource.data.numeroSocio'
+    );
+    expect(firestoreRules).toContain(
+      'getAfter(/databases/$(database)/documents/numeros_socio/$(request.resource.data.numeroSocio)).data.socioId == socioId'
+    );
+    expect(firestoreRules).toContain(
+      'getAfter(/databases/$(database)/documents/socios/$(request.resource.data.socioId)).data.numeroSocio == numeroSocio'
+    );
   });
 
   it('firestore.rules garantiza que auditoría es inmutable (sin update ni delete)', () => {
@@ -43,8 +59,8 @@ describe('Auditoría estática de reglas Firebase (Firestore y Storage)', () => 
     expect(firestoreRules).toContain('request.resource.data.estado in [');
     expect(firestoreRules).toContain('request.resource.data.metodoPago in [');
     expect(firestoreRules).toContain('request.resource.data.visibilidad in [');
-    expect(firestoreRules).toContain('request.resource.data.pilares.size() <= 12');
-    expect(firestoreRules).toContain('request.resource.data.capitulosHistoria.size() <= 24');
+    expect(firestoreRules).toContain('hasValidPilares(request.resource.data.pilares)');
+    expect(firestoreRules).toContain('hasValidCapitulos(request.resource.data.capitulosHistoria)');
   });
 
   it('firestore.rules limita la visibilidad documental según el rol', () => {
@@ -65,10 +81,10 @@ describe('Auditoría estática de reglas Firebase (Firestore y Storage)', () => 
   it('firestore.rules exige coherencia de precio y pago en inscripciones propias', () => {
     expect(firestoreRules).toContain('request.resource.data.estado == \'confirmada\'');
     expect(firestoreRules).toContain(
-      'request.resource.data.importe == get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.precioSocio'
+      'request.resource.data.importe == actividadPrecioSocio(request.resource.data.actividadId)'
     );
     expect(firestoreRules).toContain(
-      'request.resource.data.pagado == (get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.precioSocio == 0)'
+      'request.resource.data.pagado == (actividadPrecioSocio(request.resource.data.actividadId) == 0)'
     );
   });
 

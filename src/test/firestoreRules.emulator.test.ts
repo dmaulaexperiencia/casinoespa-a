@@ -17,9 +17,11 @@ import {
   getDocs,
   orderBy,
   query,
+  runTransaction,
   setDoc,
   updateDoc,
   where,
+  type Firestore,
 } from 'firebase/firestore';
 
 const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST;
@@ -156,6 +158,21 @@ const solicitudBase = {
   motivo: '',
   estado: 'pendiente',
   fechaSolicitud: iso,
+};
+
+const socioBase = {
+  nombre: 'Socio',
+  apellidos: 'Prueba',
+  dni: '12345678Z',
+  email: 'socio@test.es',
+  telefono: '600000000',
+  direccion: 'Calle Mayor 1',
+  categoriaId: '',
+  cuotaMensual: 10,
+  estado: 'activo',
+  fechaAlta: '2026-01-01',
+  iban: '',
+  notas: '',
 };
 
 const auditoriaBase = {
@@ -417,6 +434,26 @@ async function seedEntorno() {
   });
 }
 
+async function crearSocioConNumero(
+  db: ReturnType<typeof firestoreFor>,
+  socioId: string,
+  numeroSocio: string,
+  extra: Record<string, unknown> = {}
+) {
+  const modularDb = db as unknown as Firestore;
+  const socioRef = doc(modularDb, 'socios', socioId);
+  const contadorRef = doc(modularDb, 'contadores', 'socios');
+  const numeroRef = doc(modularDb, 'numeros_socio', numeroSocio);
+
+  await runTransaction(modularDb, async (transaction) => {
+    const contadorSnap = await transaction.get(contadorRef);
+    const ultimo = contadorSnap.exists() ? Number(contadorSnap.data().ultimo ?? 0) : 0;
+    transaction.set(contadorRef, { ultimo: ultimo + 1, updatedAt: iso });
+    transaction.set(numeroRef, { socioId, creadoEn: iso });
+    transaction.set(socioRef, { ...socioBase, ...extra, numeroSocio });
+  });
+}
+
 const rulesSuite = hasEmulator ? describe : describe.skip;
 
 rulesSuite('Reglas de Firestore (emulador)', () => {
@@ -587,6 +624,101 @@ rulesSuite('Reglas de Firestore (emulador)', () => {
           observacionesRevision: '',
         })
       );
+    });
+  });
+
+  describe('socios y numeración', () => {
+    it('exige número único, secuencial, distinto del ID y no reutilizable', async () => {
+      const admin = firestoreFor('admin-1');
+
+      // No se puede crear un socio suelto sin registrar su número en la misma operación.
+      await assertFails(
+        setDoc(doc(admin, 'socios', 'socio-sin-registro'), {
+          ...socioBase,
+          numeroSocio: 'CE-0001',
+        })
+      );
+
+      await assertSucceeds(crearSocioConNumero(admin, 'socio-nuevo-1', 'CE-0001'));
+      const primero = await assertSucceeds(getDoc(doc(admin, 'socios', 'socio-nuevo-1')));
+      expect(primero.data()?.numeroSocio).toBe('CE-0001');
+      expect(primero.data()?.numeroSocio).not.toBe(primero.id);
+      const contador = await assertSucceeds(getDoc(doc(admin, 'contadores', 'socios')));
+      expect(contador.data()?.ultimo).toBe(1);
+      const registro = await assertSucceeds(getDoc(doc(admin, 'numeros_socio', 'CE-0001')));
+      expect(registro.data()?.socioId).toBe('socio-nuevo-1');
+
+      await assertSucceeds(
+        crearSocioConNumero(firestoreFor('tes-1'), 'socio-nuevo-2', 'CE-0002')
+      );
+
+      // Un número ya registrado no puede asignarse a otro socio.
+      await assertFails(crearSocioConNumero(admin, 'socio-duplicado', 'CE-0001'));
+      // El número no puede coincidir con el ID del documento.
+      await assertFails(crearSocioConNumero(admin, 'CE-0003', 'CE-0003'));
+      // Formato inválido (minúsculas).
+      await assertFails(crearSocioConNumero(admin, 'socio-malo', 'ce-0003'));
+
+      // Aunque se borre el socio, su número queda reservado y no se reutiliza.
+      await assertSucceeds(deleteDoc(doc(admin, 'socios', 'socio-nuevo-1')));
+      await assertFails(crearSocioConNumero(admin, 'socio-reutiliza', 'CE-0001'));
+      await assertSucceeds(crearSocioConNumero(admin, 'socio-nuevo-3', 'CE-0003'));
+    });
+
+    it('mantiene inmutable el número, valida campos y restringe lectura/escritura por rol', async () => {
+      const admin = firestoreFor('admin-1');
+      await assertSucceeds(
+        crearSocioConNumero(admin, 'socio-nuevo-1', 'CE-0001', { uid: 'socio-1' })
+      );
+
+      const sec = firestoreFor('sec-1');
+      await assertSucceeds(
+        updateDoc(doc(sec, 'socios', 'socio-nuevo-1'), { notas: 'Actualizado por Secretaría' })
+      );
+      await assertFails(
+        updateDoc(doc(admin, 'socios', 'socio-nuevo-1'), { numeroSocio: 'CE-9999' })
+      );
+      await assertFails(
+        updateDoc(doc(admin, 'socios', 'socio-nuevo-1'), { extra: 'no permitido' })
+      );
+
+      const socio = firestoreFor('socio-1');
+      await assertSucceeds(getDoc(doc(socio, 'socios', 'socio-nuevo-1')));
+      await assertFails(getDoc(doc(firestoreFor('socio-2'), 'socios', 'socio-nuevo-1')));
+      await assertFails(
+        updateDoc(doc(socio, 'socios', 'socio-nuevo-1'), { notas: 'No permitido' })
+      );
+      await assertFails(
+        crearSocioConNumero(firestoreFor('socio-1'), 'socio-no-autorizado', 'CE-0002')
+      );
+      await assertFails(deleteDoc(doc(sec, 'socios', 'socio-nuevo-1')));
+      await assertSucceeds(deleteDoc(doc(admin, 'socios', 'socio-nuevo-1')));
+
+      // El registro de números y el contador no son editables ni borrables.
+      await assertFails(
+        updateDoc(doc(admin, 'numeros_socio', 'CE-0001'), { socioId: 'otro-socio' })
+      );
+      await assertFails(deleteDoc(doc(admin, 'numeros_socio', 'CE-0001')));
+      await assertFails(
+        setDoc(doc(admin, 'numeros_socio', 'CE-0002'), {
+          socioId: 'socio-nuevo-1',
+          creadoEn: iso,
+        })
+      );
+      await assertFails(
+        updateDoc(doc(admin, 'contadores', 'socios'), { ultimo: 1, updatedAt: iso })
+      );
+      await assertFails(
+        updateDoc(doc(admin, 'contadores', 'socios'), { ultimo: 3, updatedAt: iso })
+      );
+      await assertSucceeds(
+        updateDoc(doc(admin, 'contadores', 'socios'), { ultimo: 2, updatedAt: iso })
+      );
+      await assertFails(deleteDoc(doc(admin, 'contadores', 'socios')));
+
+      const otroSocio = firestoreFor('socio-2');
+      await assertFails(getDoc(doc(otroSocio, 'numeros_socio', 'CE-0001')));
+      await assertFails(getDoc(doc(otroSocio, 'contadores', 'socios')));
     });
   });
 

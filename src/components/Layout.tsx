@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { usePendingCounts } from '../hooks/usePendingCounts';
 import { canSeeModuleInAdmin } from '../lib/permissions';
 import { ROLE_LABELS, type ModuleKey } from '../types/domain';
 
@@ -61,6 +62,7 @@ const GROUPS: NavItem['group'][] = ['Principal', 'Social', 'Economía', 'Goberna
 
 export function Layout() {
   const { profile, signOut } = useAuth();
+  const { pendingSolicitudes, pendingUsuarios, totalPending } = usePendingCounts();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
 
@@ -107,6 +109,12 @@ export function Layout() {
               <div className="space-y-0.5">
                 {items.map((item) => {
                   const Icon = item.icon;
+                  const badgeCount =
+                    item.module === 'solicitudes'
+                      ? pendingSolicitudes
+                      : item.module === 'usuarios'
+                        ? pendingUsuarios
+                        : 0;
                   return (
                     <NavLink
                       key={item.to}
@@ -114,15 +122,22 @@ export function Layout() {
                       end={item.to === '/panel'}
                       onClick={() => setSidebarOpen(false)}
                       className={({ isActive }) =>
-                        `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${
+                        `flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-medium transition ${
                           isActive
                             ? 'bg-forest-800 text-earth-100 shadow-sm ring-1 ring-earth-400/20'
                             : 'text-forest-200 hover:bg-forest-900/70 hover:text-earth-50'
                         }`
                       }
                     >
-                      <Icon className="h-4 w-4 shrink-0 text-earth-300" />
-                      <span>{item.label}</span>
+                      <span className="flex items-center gap-3 min-w-0">
+                        <Icon className="h-4 w-4 shrink-0 text-earth-300" />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {badgeCount > 0 && (
+                        <span className="inline-flex h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-none text-white">
+                          {badgeCount}
+                        </span>
+                      )}
                     </NavLink>
                   );
                 })}
@@ -184,10 +199,15 @@ export function Layout() {
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-xl border border-earth-300 bg-white p-2 text-forest-900 lg:hidden"
+              className="relative rounded-xl border border-earth-300 bg-white p-2 text-forest-900 lg:hidden"
               aria-label="Abrir menú"
             >
               <Menu className="h-5 w-5" />
+              {totalPending > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white">
+                  {totalPending}
+                </span>
+              )}
             </button>
             <span className="font-display text-xl font-semibold text-forest-950 lg:hidden">
               CasinoEspaña

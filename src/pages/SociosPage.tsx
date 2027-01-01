@@ -20,10 +20,12 @@ import {
   createDocument,
   limit,
   orderBy,
+  recordAudit,
   removeDocument,
   subscribeCollection,
   updateDocument,
 } from '../services/firestoreService';
+import { createSocio } from '../services/sociosService';
 import type { CategoriaDinamica, CuotaSocio, Socio, TarifaCuota } from '../types/domain';
 import {
   EmptyState,
@@ -233,11 +235,15 @@ export function SociosPage() {
           detalle: `Actualizado socio ${form.nombre} ${form.apellidos} (${form.numeroSocio})`,
         });
       } else {
-        await createDocument('socios', form, {
-          actor: auditActor,
-          modulo: 'socios',
-          detalle: `Alta de socio ${form.nombre} ${form.apellidos} (${form.numeroSocio})`,
-        });
+        const { numeroSocio: _numeroSocio, ...datosSocio } = form;
+        const nuevo = await createSocio(datosSocio);
+        await recordAudit(
+          auditActor,
+          'socios',
+          'crear',
+          `Alta de socio ${form.nombre} ${form.apellidos} (${nuevo.numeroSocio})`,
+          nuevo.id
+        );
       }
       setModalOpen(false);
     } catch (err) {
@@ -751,11 +757,10 @@ export function SociosPage() {
           <div>
             <label className="label-field">Nº Socio</label>
             <input
-              required
-              value={form.numeroSocio}
-              onChange={(e) => setForm({ ...form, numeroSocio: e.target.value })}
-              className="input-field"
-              placeholder="CE-001"
+              readOnly
+              value={editingId ? form.numeroSocio : 'Se asigna automáticamente'}
+              className="input-field bg-earth-100/70 text-earth-700"
+              title="El número de socio es único y no puede modificarse"
             />
           </div>
           <div>
@@ -786,13 +791,13 @@ export function SociosPage() {
             />
           </div>
           <div>
-            <label className="label-field">Correo electrónico</label>
+            <label className="label-field">Correo electrónico (opcional)</label>
             <input
               type="email"
-              required
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
               className="input-field"
+              placeholder="correo@ejemplo.es"
             />
           </div>
           <div>

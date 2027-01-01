@@ -53,8 +53,36 @@ service cloud.firestore {
       return accion in ['crear', 'editar', 'eliminar', 'aprobar', 'rechazar', 'exportar', 'acceso'];
     }
 
-    function isPositiveNumber(val) {
+    // La auditoría debe ser coherente con los módulos y acciones que el rol puede realizar.
+    function canAudit(role, modulo, accion) {
+      return role == 'admin'
+        || (role == 'secretario'
+          && modulo in [
+            'solicitudes', 'socios', 'categorias', 'calendario', 'actividades',
+            'inscripciones', 'documentacion', 'informes', 'galeria', 'web_contenido'
+          ]
+          && accion in ['crear', 'editar', 'eliminar', 'aprobar', 'rechazar', 'exportar', 'acceso'])
+        || (role == 'tesorero'
+          && modulo in [
+            'socios', 'categorias', 'contabilidad', 'ingresos', 'gastos',
+            'subvenciones', 'presupuestos', 'documentacion', 'informes'
+          ]
+          && accion in ['crear', 'editar', 'eliminar', 'exportar', 'acceso'])
+        || (role == 'socio'
+          && modulo in ['solicitudes', 'inscripciones']
+          && accion in ['crear', 'editar']);
+    }
+
+    function isNonNegativeNumber(val) {
       return (val is int || val is float) && val >= 0;
+    }
+
+    function isPositiveNumber(val) {
+      return (val is int || val is float) && val > 0;
+    }
+
+    function isValidNumeroSocio(numero) {
+      return numero is string && numero.matches('^[A-Z0-9-]{1,30}$');
     }
 
     function isStringBetween(val, minLen, maxLen) {
@@ -63,6 +91,62 @@ service cloud.firestore {
 
     function isStringUpTo(val, maxLen) {
       return val is string && val.size() <= maxLen;
+    }
+
+    function isIsoDatePrefix(val) {
+      return val is string
+        && val.size() >= 10
+        && val.size() <= 40
+        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}');
+    }
+
+    function isValidEmailText(val) {
+      return isStringBetween(val, 5, 254)
+        && val.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$');
+    }
+
+    function isHttpsUrl(val, maxLen) {
+      return isStringBetween(val, 8, maxLen)
+        && val.matches('^https://[A-Za-z0-9._~:/?#@!$&()*+,;=%-]+$');
+    }
+
+    function isSafeImageUrl(val, maxLen) {
+      return isHttpsUrl(val, maxLen)
+        || (isStringBetween(val, 20, maxLen)
+          && val.matches('^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    function isSafePdfUrl(val, maxLen) {
+      return isHttpsUrl(val, maxLen)
+        || (isStringBetween(val, 20, maxLen)
+          && val.matches('^data:application/pdf;base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    function isSafeUploadUrl(val, maxLen) {
+      return isHttpsUrl(val, maxLen)
+        || (isStringBetween(val, 20, maxLen)
+          && val.matches('^data:(image/(png|jpeg|jpg|webp|gif)|application/pdf);base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    function isOptionalSafeHttpUrl(data, key, maxLen) {
+      return !(key in data)
+        || data.get(key, null) == null
+        || data.get(key, null) == ''
+        || isHttpsUrl(data.get(key, null), maxLen);
+    }
+
+    function isOptionalSafeImageUrl(data, key, maxLen) {
+      return !(key in data)
+        || data.get(key, null) == null
+        || data.get(key, null) == ''
+        || isSafeImageUrl(data.get(key, null), maxLen);
+    }
+
+    function isOptionalSafeUploadUrl(data, key, maxLen) {
+      return !(key in data)
+        || data.get(key, null) == null
+        || data.get(key, null) == ''
+        || isSafeUploadUrl(data.get(key, null), maxLen);
     }
 
     function hasOnlyKeys(data, keys) {
@@ -91,6 +175,12 @@ service cloud.firestore {
         || isPositiveNumber(data.get(key, null));
     }
 
+    function isOptionalNonNegativeNumber(data, key) {
+      return !(key in data)
+        || data.get(key, null) == null
+        || isNonNegativeNumber(data.get(key, null));
+    }
+
     function isOptionalIntBetween(data, key, minVal, maxVal) {
       return !(key in data)
         || data.get(key, null) == null
@@ -104,6 +194,51 @@ service cloud.firestore {
         || data.get(key, null) == null
         || (data.get(key, null) is list
           && data.get(key, null).size() <= maxSize);
+    }
+
+    function hasValidSocioFields(data) {
+      return hasOnlyKeys(data, [
+          'numeroSocio', 'uid', 'nombre', 'apellidos', 'dni', 'email', 'telefono',
+          'direccion', 'categoriaId', 'cuotaMensual', 'tarifaId', 'tarifaNombre',
+          'estado', 'fechaAlta', 'iban', 'notas'
+        ])
+        && isStringBetween(data.nombre, 1, 120)
+        && isStringBetween(data.apellidos, 1, 120)
+        && (!hasAnyKey(data, ['email'])
+          || data.email == null
+          || data.email == ''
+          || isValidEmailText(data.email))
+        && (!hasAnyKey(data, ['dni'])
+          || data.dni == null
+          || isStringUpTo(data.dni, 30))
+        && (!hasAnyKey(data, ['telefono'])
+          || data.telefono == null
+          || isStringUpTo(data.telefono, 30))
+        && (!hasAnyKey(data, ['direccion'])
+          || data.direccion == null
+          || isStringUpTo(data.direccion, 200))
+        && (!hasAnyKey(data, ['categoriaId'])
+          || data.categoriaId == null
+          || isStringUpTo(data.categoriaId, 128))
+        && (!hasAnyKey(data, ['cuotaMensual'])
+          || data.cuotaMensual == null
+          || isNonNegativeNumber(data.cuotaMensual))
+        && isOptionalStringUpTo(data, 'tarifaId', 128)
+        && isOptionalStringUpTo(data, 'tarifaNombre', 120)
+        && (!hasAnyKey(data, ['estado'])
+          || data.estado in ['activo', 'inactivo', 'baja'])
+        && (!hasAnyKey(data, ['fechaAlta'])
+          || data.fechaAlta == null
+          || isStringUpTo(data.fechaAlta, 40))
+        && (!hasAnyKey(data, ['iban'])
+          || data.iban == null
+          || isStringUpTo(data.iban, 40))
+        && (!hasAnyKey(data, ['notas'])
+          || data.notas == null
+          || isStringUpTo(data.notas, 1000))
+        && (!hasAnyKey(data, ['uid'])
+          || data.uid == null
+          || isStringUpTo(data.uid, 128));
     }
 
     // Cada rol solo puede gestionar documentos de los niveles de visibilidad que tiene permitidos.
@@ -131,6 +266,171 @@ service cloud.firestore {
           && visibilidad in ['socios', 'junta', 'secretaria']);
     }
 
+    function actividadData(actividadId) {
+      return get(/databases/$(database)/documents/actividades/$(actividadId)).data;
+    }
+
+    function actividadPrecioSocio(actividadId) {
+      return actividadData(actividadId).get('precioSocio', 0);
+    }
+
+    function actividadPrecioNoSocio(actividadId) {
+      return actividadData(actividadId).get('precioNoSocio', actividadData(actividadId).get('precioSocio', 0));
+    }
+
+    // Validación de listas del contenido editorial web.
+    function isValidEmailAt(list, index) {
+      return list.size() <= index || isValidEmailText(list[index]);
+    }
+
+    function hasValidEmails(list) {
+      return list is list
+        && list.size() <= 20
+        && isValidEmailAt(list, 0) && isValidEmailAt(list, 1)
+        && isValidEmailAt(list, 2) && isValidEmailAt(list, 3)
+        && isValidEmailAt(list, 4) && isValidEmailAt(list, 5)
+        && isValidEmailAt(list, 6) && isValidEmailAt(list, 7)
+        && isValidEmailAt(list, 8) && isValidEmailAt(list, 9)
+        && isValidEmailAt(list, 10) && isValidEmailAt(list, 11)
+        && isValidEmailAt(list, 12) && isValidEmailAt(list, 13)
+        && isValidEmailAt(list, 14) && isValidEmailAt(list, 15)
+        && isValidEmailAt(list, 16) && isValidEmailAt(list, 17)
+        && isValidEmailAt(list, 18) && isValidEmailAt(list, 19);
+    }
+
+    function isOptionalMapImageUrl(map, key, maxLen) {
+      return !(key in map)
+        || map.get(key, null) == null
+        || map.get(key, null) == ''
+        || isSafeImageUrl(map.get(key, null), maxLen);
+    }
+
+    function isValidPilar(p) {
+      return p is map
+        && p.keys().hasOnly(['id', 'titulo', 'descripcion', 'icono'])
+        && isStringBetween(p.get('id', ''), 1, 128)
+        && isStringBetween(p.get('titulo', ''), 1, 200)
+        && isStringUpTo(p.get('descripcion', ''), 2000)
+        && p.get('icono', '') in ['landmark', 'users', 'book', 'sparkles', 'award', 'calendar'];
+    }
+
+    function isValidPilarAt(list, index) {
+      return list.size() <= index || isValidPilar(list[index]);
+    }
+
+    function hasValidPilares(list) {
+      return list is list
+        && list.size() <= 12
+        && isValidPilarAt(list, 0) && isValidPilarAt(list, 1)
+        && isValidPilarAt(list, 2) && isValidPilarAt(list, 3)
+        && isValidPilarAt(list, 4) && isValidPilarAt(list, 5)
+        && isValidPilarAt(list, 6) && isValidPilarAt(list, 7)
+        && isValidPilarAt(list, 8) && isValidPilarAt(list, 9)
+        && isValidPilarAt(list, 10) && isValidPilarAt(list, 11);
+    }
+
+    function isValidCapitulo(c) {
+      return c is map
+        && c.keys().hasOnly(['id', 'pestana', 'epoca', 'titulo', 'contenido', 'imagenUrl', 'pieFoto'])
+        && isStringBetween(c.get('id', ''), 1, 128)
+        && isStringUpTo(c.get('pestana', ''), 120)
+        && isStringUpTo(c.get('epoca', ''), 120)
+        && isStringBetween(c.get('titulo', ''), 1, 200)
+        && isStringUpTo(c.get('contenido', ''), 5000)
+        && isOptionalMapImageUrl(c, 'imagenUrl', 1000000)
+        && isStringUpTo(c.get('pieFoto', ''), 300);
+    }
+
+    function isValidCapituloAt(list, index) {
+      return list.size() <= index || isValidCapitulo(list[index]);
+    }
+
+    function hasValidCapitulos(list) {
+      return list is list
+        && list.size() <= 24
+        && isValidCapituloAt(list, 0) && isValidCapituloAt(list, 1)
+        && isValidCapituloAt(list, 2) && isValidCapituloAt(list, 3)
+        && isValidCapituloAt(list, 4) && isValidCapituloAt(list, 5)
+        && isValidCapituloAt(list, 6) && isValidCapituloAt(list, 7)
+        && isValidCapituloAt(list, 8) && isValidCapituloAt(list, 9)
+        && isValidCapituloAt(list, 10) && isValidCapituloAt(list, 11)
+        && isValidCapituloAt(list, 12) && isValidCapituloAt(list, 13)
+        && isValidCapituloAt(list, 14) && isValidCapituloAt(list, 15)
+        && isValidCapituloAt(list, 16) && isValidCapituloAt(list, 17)
+        && isValidCapituloAt(list, 18) && isValidCapituloAt(list, 19)
+        && isValidCapituloAt(list, 20) && isValidCapituloAt(list, 21)
+        && isValidCapituloAt(list, 22) && isValidCapituloAt(list, 23);
+    }
+
+    function isValidActividadDiaria(a) {
+      return a is map
+        && a.keys().hasOnly(['id', 'titulo', 'detalle', 'horario', 'activa'])
+        && isStringBetween(a.get('id', ''), 1, 128)
+        && isStringUpTo(a.get('titulo', ''), 200)
+        && isStringUpTo(a.get('detalle', ''), 2000)
+        && isStringUpTo(a.get('horario', ''), 120)
+        && a.get('activa', null) is bool;
+    }
+
+    function isValidActividadDiariaAt(list, index) {
+      return list.size() <= index || isValidActividadDiaria(list[index]);
+    }
+
+    function hasValidActividadesDiarias(list) {
+      return list is list
+        && list.size() <= 24
+        && isValidActividadDiariaAt(list, 0) && isValidActividadDiariaAt(list, 1)
+        && isValidActividadDiariaAt(list, 2) && isValidActividadDiariaAt(list, 3)
+        && isValidActividadDiariaAt(list, 4) && isValidActividadDiariaAt(list, 5)
+        && isValidActividadDiariaAt(list, 6) && isValidActividadDiariaAt(list, 7)
+        && isValidActividadDiariaAt(list, 8) && isValidActividadDiariaAt(list, 9)
+        && isValidActividadDiariaAt(list, 10) && isValidActividadDiariaAt(list, 11)
+        && isValidActividadDiariaAt(list, 12) && isValidActividadDiariaAt(list, 13)
+        && isValidActividadDiariaAt(list, 14) && isValidActividadDiariaAt(list, 15)
+        && isValidActividadDiariaAt(list, 16) && isValidActividadDiariaAt(list, 17)
+        && isValidActividadDiariaAt(list, 18) && isValidActividadDiariaAt(list, 19)
+        && isValidActividadDiariaAt(list, 20) && isValidActividadDiariaAt(list, 21)
+        && isValidActividadDiariaAt(list, 22) && isValidActividadDiariaAt(list, 23);
+    }
+
+    function isValidFaq(f) {
+      return f is map
+        && f.keys().hasOnly(['id', 'pregunta', 'respuesta', 'activa'])
+        && isStringBetween(f.get('id', ''), 1, 128)
+        && isStringUpTo(f.get('pregunta', ''), 300)
+        && isStringUpTo(f.get('respuesta', ''), 3000)
+        && f.get('activa', null) is bool;
+    }
+
+    function isValidFaqAt(list, index) {
+      return list.size() <= index || isValidFaq(list[index]);
+    }
+
+    function hasValidFaqs(list) {
+      return list is list
+        && list.size() <= 40
+        && isValidFaqAt(list, 0) && isValidFaqAt(list, 1)
+        && isValidFaqAt(list, 2) && isValidFaqAt(list, 3)
+        && isValidFaqAt(list, 4) && isValidFaqAt(list, 5)
+        && isValidFaqAt(list, 6) && isValidFaqAt(list, 7)
+        && isValidFaqAt(list, 8) && isValidFaqAt(list, 9)
+        && isValidFaqAt(list, 10) && isValidFaqAt(list, 11)
+        && isValidFaqAt(list, 12) && isValidFaqAt(list, 13)
+        && isValidFaqAt(list, 14) && isValidFaqAt(list, 15)
+        && isValidFaqAt(list, 16) && isValidFaqAt(list, 17)
+        && isValidFaqAt(list, 18) && isValidFaqAt(list, 19)
+        && isValidFaqAt(list, 20) && isValidFaqAt(list, 21)
+        && isValidFaqAt(list, 22) && isValidFaqAt(list, 23)
+        && isValidFaqAt(list, 24) && isValidFaqAt(list, 25)
+        && isValidFaqAt(list, 26) && isValidFaqAt(list, 27)
+        && isValidFaqAt(list, 28) && isValidFaqAt(list, 29)
+        && isValidFaqAt(list, 30) && isValidFaqAt(list, 31)
+        && isValidFaqAt(list, 32) && isValidFaqAt(list, 33)
+        && isValidFaqAt(list, 34) && isValidFaqAt(list, 35)
+        && isValidFaqAt(list, 36) && isValidFaqAt(list, 37)
+        && isValidFaqAt(list, 38) && isValidFaqAt(list, 39);
+    }
+
     // 1. Usuarios y Roles
     match /users/{uid} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin() || hasRole('secretario'));
@@ -138,19 +438,21 @@ service cloud.firestore {
       // Un usuario recién registrado solo puede crear su propio perfil como socio pendiente (activo: false)
       allow create: if isSignedIn()
         && request.auth.uid == uid
-        && request.resource.data.uid == uid
-        && request.resource.data.role == 'socio'
-        && request.resource.data.activo == false
+        && request.resource.data.get('uid', '') == uid
+        && request.resource.data.get('role', '') == 'socio'
+        && request.resource.data.get('activo', null) == false
         && hasOnlyKeys(request.resource.data, [
           'uid', 'email', 'displayName', 'telefono', 'role', 'activo', 'createdAt'
         ])
-        && isStringBetween(request.resource.data.email, 5, 254)
-        && isStringBetween(request.resource.data.displayName, 1, 120)
-        && isStringUpTo(request.resource.data.createdAt, 40)
-        && (!hasAnyKey(request.resource.data, ['telefono']) || isStringUpTo(request.resource.data.telefono, 30));
+        && isValidEmailText(request.resource.data.get('email', ''))
+        && isStringBetween(request.resource.data.get('displayName', ''), 1, 120)
+        && isStringBetween(request.resource.data.get('createdAt', ''), 1, 40)
+        && (!hasAnyKey(request.resource.data, ['telefono'])
+          || request.resource.data.telefono == null
+          || isStringUpTo(request.resource.data.telefono, 30));
 
-      // El admin puede gestionar roles/estado. Un usuario solo puede editar su nombre/teléfono:
-      // nunca su rol, estado activo, uid, email, socioId ni campos heredados (roleId/active).
+      // El admin puede gestionar roles/estado (nunca uid/email/createdAt ni su propio rol/estado).
+      // Un usuario solo puede editar su nombre/teléfono; nunca rol, estado, uid, email o campos heredados.
       allow update: if isSignedIn() && (
         (
           isAdmin()
@@ -158,19 +460,47 @@ service cloud.firestore {
             'uid', 'email', 'displayName', 'telefono', 'role', 'roleId',
             'activo', 'active', 'socioId', 'memberId', 'createdAt', 'updatedAt'
           ])
-          && isValidRole(request.resource.data.role)
+          && isValidRole(request.resource.data.get('role', ''))
+          && request.resource.data.get('activo', null) is bool
+          && request.resource.data.get('uid', '') == resource.data.get('uid', '')
+          && request.resource.data.get('email', '') == resource.data.get('email', '')
+          && request.resource.data.get('createdAt', '') == resource.data.get('createdAt', '')
+          && (!(request.auth.uid == uid)
+            || (request.resource.data.get('role', '') == resource.data.get('role', '')
+              && request.resource.data.get('activo', null) == resource.data.get('activo', null)))
+          && (!('roleId' in request.resource.data) || request.resource.data.roleId == request.resource.data.role)
+          && (!('active' in request.resource.data) || request.resource.data.active == request.resource.data.activo)
+          && (!hasAnyKey(request.resource.data, ['displayName'])
+            || isStringBetween(request.resource.data.displayName, 1, 120))
+          && (!hasAnyKey(request.resource.data, ['telefono'])
+            || request.resource.data.telefono == null
+            || isStringUpTo(request.resource.data.telefono, 30))
+          && (!hasAnyKey(request.resource.data, ['socioId'])
+            || request.resource.data.socioId == null
+            || isStringUpTo(request.resource.data.socioId, 128))
+          && (!hasAnyKey(request.resource.data, ['memberId'])
+            || request.resource.data.memberId == null
+            || isStringUpTo(request.resource.data.memberId, 128))
+          && (!hasAnyKey(request.resource.data, ['updatedAt'])
+            || request.resource.data.updatedAt == null
+            || isStringUpTo(request.resource.data.updatedAt, 40))
         )
         || (
           request.auth.uid == uid
-          && request.resource.data.role == resource.data.role
-          && request.resource.data.activo == resource.data.activo
-          && request.resource.data.uid == resource.data.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'displayName', 'telefono', 'updatedAt'
           ])
-          && isStringBetween(request.resource.data.displayName, 1, 120)
-          && (!hasAnyKey(request.resource.data, ['telefono']) || isStringUpTo(request.resource.data.telefono, 30))
-          && (!hasAnyKey(request.resource.data, ['updatedAt']) || isStringUpTo(request.resource.data.updatedAt, 40))
+          && request.resource.data.get('role', '') == resource.data.get('role', '')
+          && request.resource.data.get('activo', null) == resource.data.get('activo', null)
+          && request.resource.data.get('uid', '') == resource.data.get('uid', '')
+          && request.resource.data.get('email', '') == resource.data.get('email', '')
+          && isStringBetween(request.resource.data.get('displayName', ''), 1, 120)
+          && (!hasAnyKey(request.resource.data, ['telefono'])
+            || request.resource.data.telefono == null
+            || isStringUpTo(request.resource.data.telefono, 30))
+          && (!hasAnyKey(request.resource.data, ['updatedAt'])
+            || request.resource.data.updatedAt == null
+            || isStringUpTo(request.resource.data.updatedAt, 40))
         )
       );
 
@@ -182,50 +512,53 @@ service cloud.firestore {
       allow read: if hasAnyRole(['admin', 'secretario', 'tesorero'])
         || (isActiveUser() && resource.data.uid == request.auth.uid);
 
-      allow create, update: if hasAnyRole(['admin', 'secretario', 'tesorero'])
-        && hasOnlyKeys(request.resource.data, [
-          'numeroSocio', 'uid', 'nombre', 'apellidos', 'dni', 'email', 'telefono',
-          'direccion', 'categoriaId', 'cuotaMensual', 'tarifaId', 'tarifaNombre',
-          'estado', 'fechaAlta', 'iban', 'notas'
-        ])
-        && isStringBetween(request.resource.data.nombre, 1, 120)
-        && isStringBetween(request.resource.data.apellidos, 1, 120)
-        && isStringBetween(request.resource.data.email, 5, 254)
-        && (!hasAnyKey(request.resource.data, ['numeroSocio'])
-          || request.resource.data.numeroSocio == null
-          || isStringUpTo(request.resource.data.numeroSocio, 30))
-        && (!hasAnyKey(request.resource.data, ['dni'])
-          || request.resource.data.dni == null
-          || isStringUpTo(request.resource.data.dni, 30))
-        && (!hasAnyKey(request.resource.data, ['telefono'])
-          || request.resource.data.telefono == null
-          || isStringUpTo(request.resource.data.telefono, 30))
-        && (!hasAnyKey(request.resource.data, ['direccion'])
-          || request.resource.data.direccion == null
-          || isStringUpTo(request.resource.data.direccion, 200))
-        && (!hasAnyKey(request.resource.data, ['categoriaId'])
-          || request.resource.data.categoriaId == null
-          || isStringUpTo(request.resource.data.categoriaId, 128))
-        && (!hasAnyKey(request.resource.data, ['cuotaMensual'])
-          || isPositiveNumber(request.resource.data.cuotaMensual))
-        && isOptionalStringUpTo(request.resource.data, 'tarifaId', 128)
-        && isOptionalStringUpTo(request.resource.data, 'tarifaNombre', 120)
-        && (!hasAnyKey(request.resource.data, ['estado'])
-          || request.resource.data.estado in ['activo', 'inactivo', 'baja'])
-        && (!hasAnyKey(request.resource.data, ['fechaAlta'])
-          || request.resource.data.fechaAlta == null
-          || isStringUpTo(request.resource.data.fechaAlta, 40))
-        && (!hasAnyKey(request.resource.data, ['iban'])
-          || request.resource.data.iban == null
-          || isStringUpTo(request.resource.data.iban, 40))
-        && (!hasAnyKey(request.resource.data, ['notas'])
-          || request.resource.data.notas == null
-          || isStringUpTo(request.resource.data.notas, 1000))
-        && (!hasAnyKey(request.resource.data, ['uid'])
-          || request.resource.data.uid == null
-          || isStringUpTo(request.resource.data.uid, 128));
+      // El número de socio es único, distinto del ID del documento e inmutable.
+      allow create: if hasAnyRole(['admin', 'secretario', 'tesorero'])
+        && hasValidSocioFields(request.resource.data)
+        && isValidNumeroSocio(request.resource.data.numeroSocio)
+        && request.resource.data.numeroSocio != socioId
+        && existsAfter(/databases/$(database)/documents/numeros_socio/$(request.resource.data.numeroSocio))
+        && getAfter(/databases/$(database)/documents/numeros_socio/$(request.resource.data.numeroSocio)).data.socioId == socioId;
+
+      allow update: if hasAnyRole(['admin', 'secretario', 'tesorero'])
+        && hasValidSocioFields(request.resource.data)
+        && isValidNumeroSocio(request.resource.data.numeroSocio)
+        && request.resource.data.numeroSocio == resource.data.numeroSocio
+        && request.resource.data.numeroSocio != socioId;
 
       allow delete: if isAdmin();
+    }
+
+    // 2b. Registro inmutable de números de socio para garantizar unicidad (no se reutilizan).
+    match /numeros_socio/{numeroSocio} {
+      allow read: if hasAnyRole(['admin', 'secretario', 'tesorero']);
+      allow create: if hasAnyRole(['admin', 'secretario', 'tesorero'])
+        && isValidNumeroSocio(numeroSocio)
+        && request.resource.data.keys().hasOnly(['socioId', 'creadoEn'])
+        && isStringBetween(request.resource.data.socioId, 1, 128)
+        && request.resource.data.socioId != numeroSocio
+        && isOptionalStringUpTo(request.resource.data, 'creadoEn', 40)
+        && existsAfter(/databases/$(database)/documents/socios/$(request.resource.data.socioId))
+        && getAfter(/databases/$(database)/documents/socios/$(request.resource.data.socioId)).data.numeroSocio == numeroSocio;
+      allow update, delete: if false;
+    }
+
+    // 2c. Contador secuencial para asignar el siguiente número de socio.
+    match /contadores/socios {
+      allow read: if hasAnyRole(['admin', 'secretario', 'tesorero']);
+      allow create: if hasAnyRole(['admin', 'secretario', 'tesorero'])
+        && hasOnlyKeys(request.resource.data, ['ultimo', 'updatedAt'])
+        && request.resource.data.ultimo is int
+        && request.resource.data.ultimo >= 1
+        && request.resource.data.ultimo <= 999999
+        && isOptionalStringUpTo(request.resource.data, 'updatedAt', 40);
+      allow update: if hasAnyRole(['admin', 'secretario', 'tesorero'])
+        && hasOnlyKeys(request.resource.data, ['ultimo', 'updatedAt'])
+        && request.resource.data.ultimo is int
+        && request.resource.data.ultimo == resource.data.ultimo + 1
+        && request.resource.data.ultimo <= 999999
+        && isOptionalStringUpTo(request.resource.data, 'updatedAt', 40);
+      allow delete: if false;
     }
 
     // 3. Solicitudes de alta (creación pública validada; lectura solo Secretaría/Admin o propio solicitante)
@@ -245,26 +578,41 @@ service cloud.firestore {
         && isStringBetween(request.resource.data.nombre, 2, 80)
         && isStringBetween(request.resource.data.apellidos, 2, 120)
         && isStringBetween(request.resource.data.dni, 5, 20)
-        && isStringBetween(request.resource.data.email, 5, 254)
+        && (!hasAnyKey(request.resource.data, ['email'])
+          || request.resource.data.email == null
+          || request.resource.data.email == ''
+          || isValidEmailText(request.resource.data.email))
         && isStringBetween(request.resource.data.telefono, 5, 30)
         && isStringBetween(request.resource.data.direccion, 5, 200)
         && isStringUpTo(request.resource.data.categoriaId, 128)
         && isStringUpTo(request.resource.data.motivo, 1000)
-        && isStringUpTo(request.resource.data.fechaSolicitud, 40);
+        && isIsoDatePrefix(request.resource.data.fechaSolicitud);
 
+      // Transiciones: pendiente -> avisado/aprobada/rechazada; avisado -> aprobada/rechazada.
+      // aprobada y rechazada son estados terminales. Los datos de identidad son inmutables.
       allow update: if hasAnyRole(['admin', 'secretario'])
+        && resource.data.get('estado', '') in ['pendiente', 'avisado']
         && hasOnlyKeys(request.resource.data, [
           'solicitanteUid', 'nombre', 'apellidos', 'dni', 'email', 'telefono',
           'direccion', 'categoriaId', 'motivo', 'estado', 'fechaSolicitud',
           'revisadoPorUid', 'fechaRevision', 'observacionesRevision'
         ])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'estado', 'revisadoPorUid', 'fechaRevision', 'observacionesRevision'
+        ])
+        && (
+          (resource.data.get('estado', '') == 'pendiente'
+            && request.resource.data.estado in ['avisado', 'aprobada', 'rechazada'])
+          || (resource.data.get('estado', '') == 'avisado'
+            && request.resource.data.estado in ['aprobada', 'rechazada'])
+        )
         && request.resource.data.estado in ['pendiente', 'avisado', 'aprobada', 'rechazada']
         && (!hasAnyKey(request.resource.data, ['observacionesRevision'])
           || request.resource.data.observacionesRevision == null
           || isStringUpTo(request.resource.data.observacionesRevision, 1000))
         && (!hasAnyKey(request.resource.data, ['revisadoPorUid'])
           || request.resource.data.revisadoPorUid == null
-          || isStringUpTo(request.resource.data.revisadoPorUid, 128))
+          || request.resource.data.revisadoPorUid == request.auth.uid)
         && (!hasAnyKey(request.resource.data, ['fechaRevision'])
           || request.resource.data.fechaRevision == null
           || isStringUpTo(request.resource.data.fechaRevision, 40));
@@ -330,11 +678,11 @@ service cloud.firestore {
         && isOptionalStringUpTo(request.resource.data, 'fechaFin', 40)
         && isOptionalStringUpTo(request.resource.data, 'ubicacion', 200)
         && isOptionalIntBetween(request.resource.data, 'aforoMaximo', 0, 10000)
-        && isOptionalPositiveNumber(request.resource.data, 'precioSocio')
+        && isOptionalNonNegativeNumber(request.resource.data, 'precioSocio')
         && (!hasAnyKey(request.resource.data, ['precioSocio'])
           || request.resource.data.precioSocio == null
           || request.resource.data.precioSocio <= 100000)
-        && isOptionalPositiveNumber(request.resource.data, 'precioNoSocio')
+        && isOptionalNonNegativeNumber(request.resource.data, 'precioNoSocio')
         && (!hasAnyKey(request.resource.data, ['precioNoSocio'])
           || request.resource.data.precioNoSocio == null
           || request.resource.data.precioNoSocio <= 100000)
@@ -345,7 +693,7 @@ service cloud.firestore {
         && isOptionalStringUpTo(request.resource.data, 'horaInicio', 5)
         && isOptionalStringUpTo(request.resource.data, 'horaFin', 5)
         && isOptionalListUpTo(request.resource.data, 'fechasSuspendidas', 500)
-        && isOptionalStringUpTo(request.resource.data, 'imagenUrl', 1000000)
+        && isOptionalSafeImageUrl(request.resource.data, 'imagenUrl', 1000000)
         && isOptionalStringUpTo(request.resource.data, 'responsable', 200);
       allow delete: if isAdmin();
     }
@@ -360,18 +708,20 @@ service cloud.firestore {
           'contactoEmail', 'contactoTelefono', 'estado', 'pagado', 'importe', 'fechaInscripcion'
         ])
         && isStringBetween(request.resource.data.actividadId, 1, 128)
+        && exists(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId))
         && isStringBetween(request.resource.data.actividadTitulo, 1, 200)
         && isStringBetween(request.resource.data.socioNombre, 1, 200)
         && request.resource.data.estado in ['confirmada', 'lista_espera']
         && request.resource.data.pagado is bool
-        && isPositiveNumber(request.resource.data.importe)
-        && isStringUpTo(request.resource.data.fechaInscripcion, 40)
+        && isNonNegativeNumber(request.resource.data.importe)
+        && request.resource.data.importe <= 100000
+        && isIsoDatePrefix(request.resource.data.fechaInscripcion)
         && (!hasAnyKey(request.resource.data, ['socioId'])
           || request.resource.data.socioId == null
           || isStringUpTo(request.resource.data.socioId, 128))
         && (!hasAnyKey(request.resource.data, ['contactoEmail'])
           || request.resource.data.contactoEmail == null
-          || isStringUpTo(request.resource.data.contactoEmail, 254))
+          || isValidEmailText(request.resource.data.contactoEmail))
         && (!hasAnyKey(request.resource.data, ['contactoTelefono'])
           || request.resource.data.contactoTelefono == null
           || isStringUpTo(request.resource.data.contactoTelefono, 30))
@@ -381,20 +731,22 @@ service cloud.firestore {
             hasRole('socio')
             && request.resource.data.socioUid == request.auth.uid
             && request.resource.data.estado == 'confirmada'
-            && request.resource.data.importe == get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.precioSocio
-            && request.resource.data.pagado == (get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.precioSocio == 0)
-            && get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.estado == 'publicada'
+            && actividadData(request.resource.data.actividadId).estado == 'publicada'
+            && actividadData(request.resource.data.actividadId).get('accesoInscripcion', 'todos') in ['todos', 'socios']
+            && request.resource.data.importe == actividadPrecioSocio(request.resource.data.actividadId)
+            && request.resource.data.pagado == (actividadPrecioSocio(request.resource.data.actividadId) == 0)
           )
           || (
             !isSignedIn()
             && request.resource.data.socioUid == 'publico'
             && request.resource.data.estado == 'confirmada'
-            && request.resource.data.importe == get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.precioSocio
-            && request.resource.data.pagado == (get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.precioSocio == 0)
             && isStringBetween(request.resource.data.contactoEmail, 5, 254)
+            && isValidEmailText(request.resource.data.contactoEmail)
             && isStringBetween(request.resource.data.contactoTelefono, 5, 30)
-            && get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.estado == 'publicada'
-            && get(/databases/$(database)/documents/actividades/$(request.resource.data.actividadId)).data.accesoInscripcion == 'todos'
+            && actividadData(request.resource.data.actividadId).estado == 'publicada'
+            && actividadData(request.resource.data.actividadId).get('accesoInscripcion', 'todos') == 'todos'
+            && request.resource.data.importe == actividadPrecioNoSocio(request.resource.data.actividadId)
+            && request.resource.data.pagado == (actividadPrecioNoSocio(request.resource.data.actividadId) == 0)
           )
         );
 
@@ -404,9 +756,9 @@ service cloud.firestore {
             'actividadId', 'actividadTitulo', 'socioId', 'socioUid', 'socioNombre',
             'contactoEmail', 'contactoTelefono', 'estado', 'pagado', 'importe', 'fechaInscripcion'
           ])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'pagado'])
           && request.resource.data.estado in ['confirmada', 'lista_espera', 'cancelada']
           && request.resource.data.pagado is bool
-          && isPositiveNumber(request.resource.data.importe)
         )
         || (
           hasRole('socio')
@@ -457,7 +809,7 @@ service cloud.firestore {
         && request.resource.data.estado in ['cobrado', 'pendiente']
         && isOptionalStringUpTo(request.resource.data, 'socioId', 128)
         && isOptionalStringUpTo(request.resource.data, 'actividadId', 128)
-        && isOptionalStringUpTo(request.resource.data, 'justificanteUrl', 1000000);
+        && isOptionalSafeUploadUrl(request.resource.data, 'justificanteUrl', 1000000);
       allow delete: if isAdmin();
     }
 
@@ -478,7 +830,7 @@ service cloud.firestore {
         && request.resource.data.metodoPago in ['transferencia', 'efectivo', 'domiciliacion', 'tarjeta']
         && request.resource.data.estado in ['pagado', 'pendiente']
         && isOptionalStringUpTo(request.resource.data, 'numeroFactura', 100)
-        && isOptionalStringUpTo(request.resource.data, 'justificanteUrl', 1000000);
+        && isOptionalSafeUploadUrl(request.resource.data, 'justificanteUrl', 1000000);
       allow delete: if isAdmin();
     }
 
@@ -495,7 +847,7 @@ service cloud.firestore {
         && isStringUpTo(request.resource.data.expediente, 120)
         && isPositiveNumber(request.resource.data.importeSolicitado)
         && request.resource.data.importeSolicitado <= 100000000
-        && isPositiveNumber(request.resource.data.importeConcedido)
+        && isNonNegativeNumber(request.resource.data.importeConcedido)
         && request.resource.data.importeConcedido <= 100000000
         && request.resource.data.estado in [
           'en_estudio', 'solicitada', 'concedida', 'justificada', 'denegada'
@@ -523,7 +875,7 @@ service cloud.firestore {
         && isStringUpTo(request.resource.data.categoriaId, 128)
         && isPositiveNumber(request.resource.data.importeAsignado)
         && request.resource.data.importeAsignado <= 100000000
-        && isPositiveNumber(request.resource.data.importeEjecutado)
+        && isNonNegativeNumber(request.resource.data.importeEjecutado)
         && request.resource.data.importeEjecutado <= 100000000
         && isOptionalStringUpTo(request.resource.data, 'notas', 1000);
       allow delete: if isAdmin();
@@ -549,7 +901,7 @@ service cloud.firestore {
         && isOptionalStringUpTo(request.resource.data, 'descripcion', 2000)
         && isOptionalStringUpTo(request.resource.data, 'categoriaId', 128)
         && request.resource.data.visibilidad in ['socios', 'junta', 'tesoreria', 'secretaria']
-        && isStringBetween(request.resource.data.archivoUrl, 1, 1000000)
+        && isSafePdfUrl(request.resource.data.archivoUrl, 1000000)
         && isStringUpTo(request.resource.data.archivoNombre, 300)
         && isStringUpTo(request.resource.data.fechaSubida, 40)
         && isStringUpTo(request.resource.data.subidoPorNombre, 200)
@@ -565,7 +917,7 @@ service cloud.firestore {
         && isOptionalStringUpTo(request.resource.data, 'descripcion', 2000)
         && isOptionalStringUpTo(request.resource.data, 'categoriaId', 128)
         && request.resource.data.visibilidad in ['socios', 'junta', 'tesoreria', 'secretaria']
-        && isStringBetween(request.resource.data.archivoUrl, 1, 1000000)
+        && isSafePdfUrl(request.resource.data.archivoUrl, 1000000)
         && isStringUpTo(request.resource.data.archivoNombre, 300)
         && isStringUpTo(request.resource.data.fechaSubida, 40)
         && isStringUpTo(request.resource.data.subidoPorNombre, 200)
@@ -623,9 +975,14 @@ service cloud.firestore {
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.actorRole in ['admin', 'tesorero', 'secretario', 'socio']
         && hasRole(request.resource.data.actorRole)
-        && isStringUpTo(request.resource.data.actorEmail, 254)
+        && isValidEmailText(request.resource.data.actorEmail)
         && isValidModule(request.resource.data.modulo)
         && isValidAuditAction(request.resource.data.accion)
+        && canAudit(
+          request.resource.data.actorRole,
+          request.resource.data.modulo,
+          request.resource.data.accion
+        )
         && isStringUpTo(request.resource.data.fecha, 40)
         && isStringBetween(request.resource.data.detalle, 1, 500)
         && (request.resource.data.entidadId == null || isStringUpTo(request.resource.data.entidadId, 128));
@@ -645,7 +1002,7 @@ service cloud.firestore {
         && isStringBetween(request.resource.data.titulo, 1, 200)
         && isStringUpTo(request.resource.data.descripcion, 1000)
         && isStringUpTo(request.resource.data.categoria, 80)
-        && isStringBetween(request.resource.data.imagenUrl, 1, 1000000)
+        && isSafeImageUrl(request.resource.data.imagenUrl, 1000000)
         && request.resource.data.publica is bool
         && isStringUpTo(request.resource.data.fechaSubida, 40)
         && isStringUpTo(request.resource.data.subidoPorNombre, 200);
@@ -659,7 +1016,7 @@ service cloud.firestore {
         && isStringBetween(request.resource.data.titulo, 1, 200)
         && isStringUpTo(request.resource.data.descripcion, 1000)
         && isStringUpTo(request.resource.data.categoria, 80)
-        && isStringBetween(request.resource.data.imagenUrl, 1, 1000000)
+        && isSafeImageUrl(request.resource.data.imagenUrl, 1000000)
         && request.resource.data.publica is bool
         && isStringUpTo(request.resource.data.fechaSubida, 40)
         && isStringUpTo(request.resource.data.subidoPorNombre, 200);
@@ -680,16 +1037,18 @@ service cloud.firestore {
         && isOptionalStringUpTo(request.resource.data, 'id', 128)
         && isStringUpTo(request.resource.data.nuestraCasaEyebrow, 120)
         && isStringUpTo(request.resource.data.nuestraCasaTitulo, 200)
-        && request.resource.data.pilares is list
-        && request.resource.data.pilares.size() <= 12
+        && hasValidPilares(request.resource.data.pilares)
         && isStringUpTo(request.resource.data.historiaEyebrow, 120)
         && isStringUpTo(request.resource.data.historiaTitulo, 200)
         && isStringUpTo(request.resource.data.historiaSubtitulo, 500)
-        && request.resource.data.capitulosHistoria is list
-        && request.resource.data.capitulosHistoria.size() <= 24
+        && hasValidCapitulos(request.resource.data.capitulosHistoria)
         && isOptionalStringUpTo(request.resource.data, 'horarioGeneralDiario', 200)
-        && isOptionalListUpTo(request.resource.data, 'actividadesDiarias', 24)
-        && isOptionalListUpTo(request.resource.data, 'faqs', 40)
+        && (!hasAnyKey(request.resource.data, ['actividadesDiarias'])
+          || request.resource.data.actividadesDiarias == null
+          || hasValidActividadesDiarias(request.resource.data.actividadesDiarias))
+        && (!hasAnyKey(request.resource.data, ['faqs'])
+          || request.resource.data.faqs == null
+          || hasValidFaqs(request.resource.data.faqs))
         && isOptionalStringUpTo(request.resource.data, 'updatedAt', 40);
       allow delete: if isAdmin();
     }
@@ -704,6 +1063,7 @@ service cloud.firestore {
         && isStringBetween(request.resource.data.nombre, 1, 120)
         && request.resource.data.tipo in ['general', 'bienvenida', 'grupo', 'especial']
         && isPositiveNumber(request.resource.data.importeMensual)
+        && request.resource.data.importeMensual <= 100000
         && isOptionalStringUpTo(request.resource.data, 'descripcion', 500)
         && request.resource.data.activa is bool;
       allow delete: if isAdmin();
@@ -723,6 +1083,7 @@ service cloud.firestore {
         && isStringUpTo(request.resource.data.numeroSocio, 40)
         && isStringBetween(request.resource.data.periodo, 4, 20)
         && isPositiveNumber(request.resource.data.importe)
+        && request.resource.data.importe <= 100000
         && isOptionalStringUpTo(request.resource.data, 'tarifaNombre', 120)
         && request.resource.data.estado in ['pendiente', 'pagada']
         && isStringUpTo(request.resource.data.fechaEmision, 40)
@@ -734,35 +1095,34 @@ service cloud.firestore {
       allow delete: if hasAnyRole(['admin', 'tesorero']);
     }
 
-    // 20. Configuración de avisos por correo, WhatsApp y Telegram para solicitudes y registros
+    // 20. Configuración de avisos por correo (EmailJS público separado de destinatarios privados)
     match /configuracion/{docId} {
-      allow read: if docId == 'notificaciones' || isActiveUser();
-      allow create, update, delete: if hasAnyRole(['admin', 'secretario'])
-        && hasOnlyKeys(request.resource.data, [
-          'destinatarios', 'activo', 'emailjsServiceId', 'emailjsTemplateId',
-          'emailjsPublicKey', 'whatsappActivo', 'whatsappDestinatarios',
-          'telegramActivo', 'telegramBotToken', 'telegramChatIds', 'updatedAt'
-        ])
-        && request.resource.data.destinatarios is list
-        && request.resource.data.destinatarios.size() <= 20
-        && request.resource.data.activo is bool
-        && isOptionalStringUpTo(request.resource.data, 'emailjsServiceId', 120)
-        && isOptionalStringUpTo(request.resource.data, 'emailjsTemplateId', 120)
-        && isOptionalStringUpTo(request.resource.data, 'emailjsPublicKey', 120)
-        && (!hasAnyKey(request.resource.data, ['whatsappActivo'])
-          || request.resource.data.whatsappActivo is bool)
-        && isOptionalListUpTo(request.resource.data, 'whatsappDestinatarios', 20)
-        && (!hasAnyKey(request.resource.data, ['telegramActivo'])
-          || request.resource.data.telegramActivo is bool)
-        && isOptionalStringUpTo(request.resource.data, 'telegramBotToken', 150)
-        && isOptionalListUpTo(request.resource.data, 'telegramChatIds', 20)
-        && isOptionalStringUpTo(request.resource.data, 'updatedAt', 40);
+      allow read: if docId == 'notificaciones'
+        || (isActiveUser() && hasAnyRole(['admin', 'secretario', 'tesorero']));
+      allow create, update: if hasAnyRole(['admin', 'secretario'])
+        && (
+          (docId == 'notificaciones'
+            && hasOnlyKeys(request.resource.data, [
+              'activo', 'emailjsServiceId', 'emailjsTemplateId',
+              'emailjsPublicKey', 'updatedAt'
+            ])
+            && request.resource.data.activo is bool
+            && isOptionalStringUpTo(request.resource.data, 'emailjsServiceId', 120)
+            && isOptionalStringUpTo(request.resource.data, 'emailjsTemplateId', 120)
+            && isOptionalStringUpTo(request.resource.data, 'emailjsPublicKey', 120)
+            && isOptionalStringUpTo(request.resource.data, 'updatedAt', 40))
+          || (docId == 'notificaciones_destinatarios'
+            && hasOnlyKeys(request.resource.data, ['destinatarios', 'updatedAt'])
+            && hasValidEmails(request.resource.data.destinatarios)
+            && isOptionalStringUpTo(request.resource.data, 'updatedAt', 40))
+        );
+      allow delete: if isAdmin() && docId != 'notificaciones';
     }
 
     // 21. Noticias y publicaciones vinculadas a Facebook
     match /noticias/{noticiaId} {
       allow read: if resource.data.publica == true || isActiveUser();
-      allow create, update, delete: if hasAnyRole(['admin', 'secretario'])
+      allow create, update: if hasAnyRole(['admin', 'secretario'])
         && hasOnlyKeys(request.resource.data, [
           'titulo', 'resumen', 'fuente', 'enlaceExterno', 'imagenUrl',
           'publica', 'fechaPublicacion', 'creadoPorUid', 'creadoPorNombre'
@@ -770,12 +1130,13 @@ service cloud.firestore {
         && isStringBetween(request.resource.data.titulo, 1, 200)
         && isStringBetween(request.resource.data.resumen, 1, 3000)
         && request.resource.data.fuente in ['casino', 'facebook']
-        && isOptionalStringUpTo(request.resource.data, 'enlaceExterno', 500)
-        && isOptionalStringUpTo(request.resource.data, 'imagenUrl', 1000000)
+        && isOptionalSafeHttpUrl(request.resource.data, 'enlaceExterno', 500)
+        && isOptionalSafeImageUrl(request.resource.data, 'imagenUrl', 1000000)
         && request.resource.data.publica is bool
         && isStringUpTo(request.resource.data.fechaPublicacion, 40)
         && isStringUpTo(request.resource.data.creadoPorUid, 128)
         && isStringUpTo(request.resource.data.creadoPorNombre, 200);
+      allow delete: if hasAnyRole(['admin', 'secretario']);
     }
 
     // Denegar todo lo demás por defecto

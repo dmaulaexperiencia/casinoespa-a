@@ -130,7 +130,7 @@ export function DashboardPage() {
   const misPendientes = misCuotas.filter((c) => c.estado === 'pendiente');
   const miAdeudo = misPendientes.reduce((acc, c) => acc + (c.importe || 0), 0);
   const ultimaPagada = misCuotas.find((c) => c.estado === 'pagada');
-  const carnetCodigo = miFichaSocio?.numeroSocio || (profile?.uid ? profile.uid.slice(0, 6).toUpperCase() : 'ACTIVO');
+  const carnetCodigo = miFichaSocio?.numeroSocio || 'SIN Nº';
 
   return (
     <div>
@@ -225,7 +225,7 @@ export function DashboardPage() {
               </p>
             </div>
             <div className="text-right">
-              <p className="text-[11px] uppercase tracking-wider text-forest-300">N.º Socio / ID</p>
+              <p className="text-[11px] uppercase tracking-wider text-forest-300">N.º Socio</p>
               <p className="font-mono text-lg font-bold tracking-wider text-earth-300">
                 {carnetCodigo}
               </p>

@@ -12,8 +12,7 @@ import {
   where,
   type QueryConstraint,
 } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { db, storage } from '../lib/firebase';
+import { db } from '../lib/firebase';
 import type { AuditLog, ModuleKey, Role } from '../types/domain';
 
 export interface AuditActor {
@@ -50,7 +49,11 @@ export function subscribeCollection<T extends { id: string }>(
       onData(items);
     },
     (error) => {
-      if (onError) onError(error);
+      if (onError) {
+        onError(error);
+      } else {
+        console.error(`[${collectionName}] Error en la suscripción en tiempo real:`, error);
+      }
     }
   );
 }
@@ -62,17 +65,23 @@ export async function recordAudit(
   detalle: string,
   entidadId?: string
 ): Promise<void> {
-  const firestore = requireDb();
-  await addDoc(collection(firestore, 'auditoria'), {
-    fecha: new Date().toISOString(),
-    actorUid: actor.uid,
-    actorEmail: actor.email,
-    actorRole: actor.role,
-    modulo,
-    accion,
-    entidadId: entidadId ?? null,
-    detalle,
-  });
+  try {
+    const firestore = requireDb();
+    await addDoc(collection(firestore, 'auditoria'), {
+      fecha: new Date().toISOString(),
+      actorUid: actor.uid,
+      actorEmail: actor.email,
+      actorRole: actor.role,
+      modulo,
+      accion,
+      entidadId: entidadId ?? null,
+      detalle,
+    });
+  } catch (error) {
+    // La auditoría no debe tumbar la operación de negocio ya completada;
+    // se registra el fallo para diagnóstico sin ocultarlo.
+    console.error('[auditoria] No se pudo registrar la entrada de auditoría:', error);
+  }
 }
 
 export async function createDocument<T extends Record<string, unknown>>(
@@ -124,19 +133,6 @@ export async function removeDocument(
   if (audit) {
     await recordAudit(audit.actor, audit.modulo, 'eliminar', audit.detalle, id);
   }
-}
-
-export async function uploadStorageFile(
-  path: string,
-  file: File
-): Promise<{ url: string; path: string }> {
-  if (!storage) {
-    throw new Error('Firebase Storage no está configurado.');
-  }
-  const fileRef = ref(storage, path);
-  await uploadBytes(fileRef, file);
-  const url = await getDownloadURL(fileRef);
-  return { url, path };
 }
 
 export { limit, orderBy, where };

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
+import { usePendingCounts } from '../hooks/usePendingCounts';
 import { translateError } from '../lib/errorMessages';
 import { buildWhatsAppShareUrl } from '../lib/calendarExport';
 import { createDocument, limit, orderBy, subscribeCollection, where } from '../services/firestoreService';
@@ -74,6 +75,7 @@ export function PublicHomePage() {
   const { firebaseUser, profile, configured, canWrite } = useAuth();
   const isAuthenticated = Boolean(firebaseUser && profile?.activo);
   const canInscribirse = !firebaseUser || canWrite('inscripciones');
+  const { pendingSolicitudes, pendingUsuarios, totalPending } = usePendingCounts();
 
   const [eventos, setEventos] = useState<EventoCalendario[]>([]);
   const [actividades, setActividades] = useState<Actividad[]>([]);
@@ -384,10 +386,23 @@ export function PublicHomePage() {
 
           <Link
             to={isAuthenticated ? '/panel' : '/login'}
-            className="inline-flex items-center gap-2 rounded-full bg-forest-900 px-4 py-2 text-xs font-semibold text-earth-50 shadow-sm transition hover:bg-forest-800 sm:text-sm"
+            title={
+              totalPending > 0
+                ? `${pendingSolicitudes} solicitud(es) y ${pendingUsuarios} usuario(s) pendientes de revisión`
+                : undefined
+            }
+            className="relative inline-flex items-center gap-2 rounded-full bg-forest-900 px-4 py-2 text-xs font-semibold text-earth-50 shadow-sm transition hover:bg-forest-800 sm:text-sm"
           >
             <LogIn className="h-4 w-4 text-earth-300" />
             {isAuthenticated ? 'Panel' : 'Área de Socios'}
+            {isAuthenticated && totalPending > 0 && (
+              <span
+                aria-label={`${totalPending} pendientes`}
+                className="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-none text-white shadow-sm"
+              >
+                {totalPending}
+              </span>
+            )}
           </Link>
         </div>
       </header>
@@ -1057,10 +1072,9 @@ export function PublicHomePage() {
                     />
                   </div>
                   <div>
-                    <label className="label-field">Correo electrónico</label>
+                    <label className="label-field">Correo electrónico (opcional)</label>
                     <input
                       type="email"
-                      required
                       value={socioForm.email}
                       onChange={(e) => setSocioForm({ ...socioForm, email: e.target.value })}
                       className="input-field"
