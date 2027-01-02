@@ -75,7 +75,7 @@ export function PublicHomePage() {
   const { firebaseUser, profile, configured, canWrite } = useAuth();
   const isAuthenticated = Boolean(firebaseUser && profile?.activo);
   const canInscribirse = !firebaseUser || canWrite('inscripciones');
-  const { pendingSolicitudes, pendingUsuarios, totalPending } = usePendingCounts();
+  const { pendingSolicitudes, pendingUsuarios, pendingInscripciones, totalPending } = usePendingCounts();
 
   const [eventos, setEventos] = useState<EventoCalendario[]>([]);
   const [actividades, setActividades] = useState<Actividad[]>([]);
@@ -388,7 +388,7 @@ export function PublicHomePage() {
             to={isAuthenticated ? '/panel' : '/login'}
             title={
               totalPending > 0
-                ? `${pendingSolicitudes} solicitud(es) y ${pendingUsuarios} usuario(s) pendientes de revisión`
+                ? `${pendingSolicitudes} solicitud(es), ${pendingUsuarios} usuario(s) y ${pendingInscripciones} inscripción(es) pendientes`
                 : undefined
             }
             className="relative inline-flex items-center gap-2 rounded-full bg-forest-900 px-4 py-2 text-xs font-semibold text-earth-50 shadow-sm transition hover:bg-forest-800 sm:text-sm"

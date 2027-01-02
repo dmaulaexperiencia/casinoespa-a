@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { subscribeCollection, where } from '../services/firestoreService';
 import { useAuth } from '../context/AuthContext';
-import type { SolicitudAlta, UserProfile } from '../types/domain';
+import type { Inscripcion, SolicitudAlta, UserProfile } from '../types/domain';
 
 export interface PendingCounts {
   pendingSolicitudes: number;
   pendingUsuarios: number;
+  pendingInscripciones: number;
   totalPending: number;
 }
 
@@ -25,11 +26,13 @@ export function usePendingCounts(): PendingCounts {
 
   const [pendingSolicitudes, setPendingSolicitudes] = useState(0);
   const [pendingUsuarios, setPendingUsuarios] = useState(0);
+  const [pendingInscripciones, setPendingInscripciones] = useState(0);
 
   useEffect(() => {
     if (!isStaff) {
       setPendingSolicitudes(0);
       setPendingUsuarios(0);
+      setPendingInscripciones(0);
       return;
     }
 
@@ -47,15 +50,28 @@ export function usePendingCounts(): PendingCounts {
       [where('activo', '==', false)]
     );
 
+    const u3 = subscribeCollection<Inscripcion>(
+      'inscripciones',
+      (items) =>
+        setPendingInscripciones(
+          items.filter((i) => i.estado === 'lista_espera' || (i.estado === 'confirmada' && !i.pagado))
+            .length
+        ),
+      () => setPendingInscripciones(0),
+      [where('estado', 'in', ['confirmada', 'lista_espera'])]
+    );
+
     return () => {
       u1();
       u2();
+      u3();
     };
   }, [isStaff]);
 
   return {
     pendingSolicitudes,
     pendingUsuarios,
-    totalPending: pendingSolicitudes + pendingUsuarios,
+    pendingInscripciones,
+    totalPending: pendingSolicitudes + pendingUsuarios + pendingInscripciones,
   };
 }

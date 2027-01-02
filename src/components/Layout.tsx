@@ -62,7 +62,7 @@ const GROUPS: NavItem['group'][] = ['Principal', 'Social', 'Economía', 'Goberna
 
 export function Layout() {
   const { profile, signOut } = useAuth();
-  const { pendingSolicitudes, pendingUsuarios, totalPending } = usePendingCounts();
+  const { pendingSolicitudes, pendingUsuarios, pendingInscripciones, totalPending } = usePendingCounts();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
 
@@ -114,7 +114,9 @@ export function Layout() {
                       ? pendingSolicitudes
                       : item.module === 'usuarios'
                         ? pendingUsuarios
-                        : 0;
+                        : item.module === 'inscripciones'
+                          ? pendingInscripciones
+                          : 0;
                   return (
                     <NavLink
                       key={item.to}
