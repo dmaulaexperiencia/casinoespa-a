@@ -582,13 +582,13 @@ export function WebContenidoAdminPage() {
             )}
           </div>
 
-          <div className="mb-5 max-w-xs">
+          <div className="mb-5 max-w-xl">
             <label className="label-field">Horario general de apertura</label>
             <input
               disabled={!editable}
               value={form.horarioGeneralDiario || ''}
               onChange={(e) => setForm({ ...form, horarioGeneralDiario: e.target.value })}
-              placeholder="09:30 – 22:30"
+              placeholder="Lunes a viernes: 09:00 – 14:00 y 16:00 – 20:00 · Sábados: 09:00 – 14:00"
               className="input-field"
             />
           </div>

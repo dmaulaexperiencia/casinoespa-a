@@ -52,6 +52,8 @@ const MAPS_URL =
   'https://www.google.com/maps/search/?api=1&query=Paseo+de+la+Ribera,+Ayamonte,+Huelva';
 const MAPS_EMBED_URL =
   'https://maps.google.com/maps?q=Paseo+de+la+Ribera,+Ayamonte,+Huelva&t=&z=16&ie=UTF8&iwloc=&output=embed';
+const FACEBOOK_URL =
+  'https://www.facebook.com/p/Asociaci%C3%B3n-Cultural-Casino-Espa%C3%B1a-61586673836986/';
 
 function renderPilarIcon(icono: PilarIcono) {
   switch (icono) {
@@ -310,7 +312,9 @@ export function PublicHomePage() {
   const faqsActivas = (webContenido.faqs ?? DEFAULT_WEB_CONTENIDO.faqs ?? []).filter(
     (f) => f.activa !== false
   );
-  const horarioGeneral = webContenido.horarioGeneralDiario || '09:30 – 22:30';
+  const horarioGeneral =
+    webContenido.horarioGeneralDiario ||
+    'Lunes a viernes: 09:00 – 14:00 y 16:00 – 20:00 · Sábados: 09:00 – 14:00';
 
   return (
     <div className="min-h-screen bg-[#f6f1e7] text-forest-950">
@@ -1182,9 +1186,9 @@ export function PublicHomePage() {
               <p className="font-semibold uppercase tracking-wider text-earth-300">
                 Horarios, Sede y Contacto
               </p>
-              <p className="flex items-center gap-2">
-                <Clock className="h-4 w-4 shrink-0 text-earth-300" />
-                Lunes a Domingo · {horarioGeneral}
+              <p className="flex items-start gap-2">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-earth-300" />
+                <span>{horarioGeneral}</span>
               </p>
               <p className="flex items-center gap-2">
                 <MapPin className="h-4 w-4 shrink-0 text-earth-300" />
@@ -1199,6 +1203,15 @@ export function PublicHomePage() {
                 >
                   <ExternalLink className="h-3.5 w-3.5 text-earth-300" />
                   Cómo llegar (Google Maps)
+                </a>
+                <a
+                  href={FACEBOOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-earth-300/40 bg-forest-900 px-3.5 py-1.5 text-xs font-semibold text-earth-100 transition hover:bg-forest-800"
+                >
+                  <ExternalLink className="h-3.5 w-3.5 text-earth-300" />
+                  Facebook
                 </a>
                 <button
                   type="button"
