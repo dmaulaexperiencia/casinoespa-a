@@ -803,6 +803,9 @@ export function SociosPage() {
           <div>
             <label className="label-field">Teléfono</label>
             <input
+              required
+              minLength={5}
+              maxLength={30}
               value={form.telefono}
               onChange={(e) => setForm({ ...form, telefono: e.target.value })}
               className="input-field"
@@ -811,6 +814,9 @@ export function SociosPage() {
           <div className="sm:col-span-2">
             <label className="label-field">Dirección</label>
             <input
+              required
+              minLength={5}
+              maxLength={200}
               value={form.direccion}
               onChange={(e) => setForm({ ...form, direccion: e.target.value })}
               className="input-field"
