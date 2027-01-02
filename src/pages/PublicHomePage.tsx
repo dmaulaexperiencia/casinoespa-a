@@ -1213,14 +1213,6 @@ export function PublicHomePage() {
                   <ExternalLink className="h-3.5 w-3.5 text-earth-300" />
                   Facebook
                 </a>
-                <button
-                  type="button"
-                  onClick={() => setRgpdModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-forest-700 px-3.5 py-1.5 text-xs font-semibold text-forest-200 transition hover:bg-forest-900"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 text-earth-300" />
-                  Aviso legal y RGPD
-                </button>
               </div>
             </div>
           </div>
@@ -1241,12 +1233,22 @@ export function PublicHomePage() {
           </div>
 
           <div className="flex flex-col items-start justify-between gap-4 lg:col-span-3 lg:items-end">
-            <Link
-              to={isAuthenticated ? '/panel' : '/login'}
-              className="rounded-full border border-forest-700 px-4 py-2 text-xs font-semibold text-earth-100 transition hover:bg-forest-900"
-            >
-              {isAuthenticated ? 'Acceder al Panel Interno' : 'Acceso Socios y Junta'}
-            </Link>
+            <div className="flex flex-col items-start gap-2.5 lg:items-end">
+              <Link
+                to={isAuthenticated ? '/panel' : '/login'}
+                className="rounded-full border border-forest-700 px-4 py-2 text-xs font-semibold text-earth-100 transition hover:bg-forest-900"
+              >
+                {isAuthenticated ? 'Acceder al Panel Interno' : 'Acceso Socios y Junta'}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setRgpdModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-forest-700 px-3.5 py-1.5 text-xs font-semibold text-forest-200 transition hover:bg-forest-900"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-earth-300" />
+                Aviso legal y RGPD
+              </button>
+            </div>
             <div className="text-left text-xs text-forest-400 lg:text-right">
               <p>Atención presencial en Secretaría durante el horario de apertura.</p>
               <p className="mt-2">
