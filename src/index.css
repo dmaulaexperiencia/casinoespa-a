@@ -67,6 +67,28 @@
     @apply transition-transform duration-300 ease-out hover:-translate-y-0.5 hover:scale-[1.03];
   }
 
+  .nav-link-editorial {
+    position: relative;
+    transition: color 0.25s ease;
+  }
+
+  .nav-link-editorial::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -4px;
+    height: 1.5px;
+    background-color: #875839;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .nav-link-editorial:hover::after {
+    transform: scaleX(1);
+  }
+
   .reveal-on-scroll {
     opacity: 0;
     transform: translateY(18px);

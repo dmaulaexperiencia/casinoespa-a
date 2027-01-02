@@ -347,42 +347,42 @@ export function PublicHomePage() {
             <a
               href="#informacion"
               onClick={(e) => handleNavClick(e, 'informacion')}
-              className="transition hover:text-earth-700"
+              className="nav-link-editorial hover:text-earth-700"
             >
               Nuestra Casa
             </a>
             <a
               href="#historia"
               onClick={(e) => handleNavClick(e, 'historia')}
-              className="transition hover:text-earth-700"
+              className="nav-link-editorial hover:text-earth-700"
             >
               Historia
             </a>
             <a
               href="#eventos"
               onClick={(e) => handleNavClick(e, 'eventos')}
-              className="transition hover:text-earth-700"
+              className="nav-link-editorial hover:text-earth-700"
             >
               Agenda
             </a>
             <a
               href="#galeria"
               onClick={(e) => handleNavClick(e, 'galeria')}
-              className="transition hover:text-earth-700"
+              className="nav-link-editorial hover:text-earth-700"
             >
               Galería
             </a>
             <a
               href="#faq"
               onClick={(e) => handleNavClick(e, 'faq')}
-              className="transition hover:text-earth-700"
+              className="nav-link-editorial hover:text-earth-700"
             >
               FAQ
             </a>
             <a
               href="#hacerse-socio"
               onClick={(e) => handleNavClick(e, 'hacerse-socio')}
-              className="transition hover:text-earth-700"
+              className="nav-link-editorial hover:text-earth-700"
             >
               Hacerse Socio
             </a>
@@ -524,6 +524,42 @@ export function PublicHomePage() {
               </p>
             </div>
           ))}
+        </div>
+
+        {/* Tira editorial con datos reales de la casa */}
+        <div className="reveal-on-scroll mt-12 grid gap-4 rounded-2xl border border-earth-300/80 bg-white/80 p-6 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div className="border-b border-earth-200 pb-4 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-4">
+            <p className="font-display text-3xl font-bold text-forest-900">
+              {actividadesDiariasActivas.length}
+            </p>
+            <p className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-earth-700">
+              Espacios diarios activos
+            </p>
+          </div>
+          <div className="border-b border-earth-200 pb-4 sm:border-b-0 lg:border-r lg:pb-0 lg:pr-4">
+            <p className="font-display text-3xl font-bold text-forest-900">
+              {actividades.length + eventos.length}
+            </p>
+            <p className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-earth-700">
+              Próximas citas en agenda
+            </p>
+          </div>
+          <div className="border-b border-earth-200 pb-4 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-4">
+            <p className="font-display text-3xl font-bold text-forest-900">
+              {fotos.length}
+            </p>
+            <p className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-earth-700">
+              Fotografías en galería
+            </p>
+          </div>
+          <div>
+            <p className="font-display text-2xl font-bold leading-tight text-forest-900">
+              Paseo de la Ribera
+            </p>
+            <p className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-earth-700">
+              Ayamonte · Huelva
+            </p>
+          </div>
         </div>
       </section>
 
@@ -681,9 +717,110 @@ export function PublicHomePage() {
         </div>
 
         <div className="space-y-10">
-          {(eventos.length > 0 || actividades.length > 0) && (
+          {actividades.length > 0 && (() => {
+            const featured = actividades[0];
+            const soloSocios = featured.accesoInscripcion === 'socios';
+            const periodicidadLabel = getPeriodicidadLabel(featured);
+            return (
+              <article className="card-hover-lift reveal-on-scroll grid overflow-hidden rounded-3xl border border-forest-900/15 bg-forest-950 text-earth-50 shadow-lg lg:grid-cols-12">
+                {featured.imagenUrl && (
+                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-forest-900 lg:col-span-5 lg:aspect-auto">
+                    <img
+                      src={featured.imagenUrl}
+                      alt={featured.titulo}
+                      className="h-full w-full object-cover transition duration-700 hover:scale-105"
+                    />
+                  </div>
+                )}
+                <div
+                  className={`flex flex-col justify-between p-6 sm:p-8 ${
+                    featured.imagenUrl ? 'lg:col-span-7' : 'lg:col-span-12'
+                  }`}
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-earth-300 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-forest-950">
+                        Próxima cita destacada
+                      </span>
+                      <span className="rounded-full border border-earth-300/35 bg-forest-900 px-2.5 py-0.5 text-[11px] font-semibold text-earth-100">
+                        {soloSocios ? 'Reservada a socios' : 'Abierta a todos'}
+                      </span>
+                      {periodicidadLabel && (
+                        <span className="rounded-full border border-forest-700 px-2.5 py-0.5 text-[11px] font-semibold text-forest-200">
+                          {periodicidadLabel}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-4 font-display text-3xl font-semibold text-earth-50 sm:text-4xl">
+                      {featured.titulo}
+                    </h3>
+                    <p className="mt-3 max-w-2xl text-sm leading-relaxed text-forest-100 sm:text-base">
+                      {featured.descripcion}
+                    </p>
+                    <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-earth-200 sm:text-sm">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Calendar className="h-4 w-4 text-earth-300" />
+                        {formatDateTime(featured.fechaInicio)}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPin className="h-4 w-4 text-earth-300" />
+                        {featured.ubicacion}
+                      </span>
+                      <span className="font-semibold text-earth-100">
+                        {featured.precioSocio === 0 ? 'Gratuita' : formatCurrency(featured.precioSocio)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-forest-800 pt-5">
+                    {soloSocios ? (
+                      <Link
+                        to={isAuthenticated ? '/actividades' : '/login'}
+                        className="inline-flex items-center gap-2 rounded-full bg-earth-200 px-5 py-2.5 text-xs font-bold text-forest-950 transition hover:bg-earth-100 sm:text-sm"
+                      >
+                        {isAuthenticated ? 'Apuntarse en Área de Socios' : 'Solo socios · Iniciar sesión'}
+                      </Link>
+                    ) : !canInscribirse ? (
+                      <span className="rounded-full border border-forest-700 px-4 py-2 text-xs font-semibold text-forest-200">
+                        Inscripción no disponible para tu rol
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInsOk(false);
+                          setInsError(null);
+                          setInsForm({
+                            nombre: profile?.displayName || '',
+                            email: profile?.email || '',
+                            telefono: profile?.telefono || '',
+                          });
+                          setInscripcionAct(featured);
+                        }}
+                        className="inline-flex items-center gap-2 rounded-full bg-earth-200 px-5 py-2.5 text-xs font-bold text-forest-950 transition hover:bg-earth-100 sm:text-sm"
+                      >
+                        Apuntarse a la actividad
+                      </button>
+                    )}
+                    <a
+                      href={buildWhatsAppShareUrl(
+                        `📅 ${featured.titulo}\n🗓 ${formatDateTime(featured.fechaInicio)}\n📍 ${featured.ubicacion || 'Centro Cultural Casino España, Ayamonte'}\nMás información en https://casinoespana.web.app/#eventos`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-forest-700 bg-forest-900 px-4 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-forest-800"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Compartir en WhatsApp
+                    </a>
+                  </div>
+                </div>
+              </article>
+            );
+          })()}
+
+          {(eventos.length > 0 || actividades.length > 1) && (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {actividades.map((act) => {
+              {actividades.slice(1).map((act) => {
                 const soloSocios = act.accesoInscripcion === 'socios';
                 const periodicidadLabel = getPeriodicidadLabel(act);
                 return (
@@ -1208,9 +1345,16 @@ export function PublicHomePage() {
                   href={FACEBOOK_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-earth-300/40 bg-forest-900 px-3.5 py-1.5 text-xs font-semibold text-earth-100 transition hover:bg-forest-800"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-earth-300/40 bg-forest-900 px-3.5 py-1.5 text-xs font-semibold text-earth-100 transition hover:border-blue-400/60 hover:bg-forest-800"
                 >
-                  <ExternalLink className="h-3.5 w-3.5 text-earth-300" />
+                  <svg
+                    className="h-3.5 w-3.5 text-earth-300"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M13.5 22v-8.2h2.75l.41-3.2H13.5V8.55c0-.93.26-1.56 1.59-1.56h1.7V4.13c-.29-.04-1.3-.13-2.47-.13-2.44 0-4.12 1.49-4.12 4.23v2.37H7.44v3.2h2.76V22h3.3z" />
+                  </svg>
                   Facebook
                 </a>
               </div>
